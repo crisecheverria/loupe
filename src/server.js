@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { reviewFile } from './review.js';
 import { checkBranch, checkUncommitted } from './changes.js';
 import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
-import { THRESHOLDS } from './smells.js';
+import { CONFIG_FILE, loadConfig } from './config.js';
+import { repoRoot } from './git.js';
 
 const SCALE = 'Scores run from 10.0 (optimal) to 1.0. 9.0-9.9 is green, 4.0-8.9 yellow (technical debt), below 4.0 red.';
 const OFFLINE = 'Runs fully offline on this machine (ESLint + sonarjs metrics); nothing is sent anywhere.';
@@ -82,8 +83,11 @@ server.registerTool(
 
 server.registerTool(
   'code_health_thresholds',
-  { description: 'List the limits each Code Health rule uses.', inputSchema: {} },
-  run(async () => json(THRESHOLDS)),
+  {
+    description: `List the limits each Code Health rule uses: the defaults, or a repository's own when it sets them in ${CONFIG_FILE}.`,
+    inputSchema: { git_repository_path: repoInput.git_repository_path.optional() },
+  },
+  run(async ({ git_repository_path }) => json(loadConfig(git_repository_path && repoRoot(absolute(git_repository_path))).limits)),
 );
 
 await server.connect(new StdioServerTransport());

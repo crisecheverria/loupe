@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isIgnored, loadConfig } from './config.js';
 import { git, isAnalyzable, repoRoot } from './git.js';
 import { reviewSource } from './review.js';
 
@@ -19,7 +20,10 @@ const untrackedFiles = (repo) => lines(git(repo, ['ls-files', '--others', '--exc
 
 const changedSince = (repo, ref) => lines(git(repo, ['diff', '--name-only', '--diff-filter=d', ref]));
 
-const uniqueSupported = (files) => [...new Set(files)].filter(isAnalyzable);
+const uniqueSupported = (repo, files) => {
+  const config = loadConfig(repo);
+  return [...new Set(files)].filter((file) => isAnalyzable(file) && !isIgnored(file, config));
+};
 
 const baseKey = (finding) => `${finding.category}|${finding.function ?? ''}`;
 
@@ -75,13 +79,13 @@ const summarize = async (repo, ref, files) => {
 
 export const checkUncommitted = async (repoPath) => {
   const repo = repoRoot(repoPath);
-  const files = uniqueSupported([...changedSince(repo, 'HEAD'), ...untrackedFiles(repo)]);
+  const files = uniqueSupported(repo, [...changedSince(repo, 'HEAD'), ...untrackedFiles(repo)]);
   return summarize(repo, 'HEAD', files);
 };
 
 export const checkBranch = async (repoPath, baseRef = 'main') => {
   const repo = repoRoot(repoPath);
   const base = git(repo, ['merge-base', baseRef, 'HEAD']).trim();
-  const files = uniqueSupported([...changedSince(repo, base), ...untrackedFiles(repo)]);
+  const files = uniqueSupported(repo, [...changedSince(repo, base), ...untrackedFiles(repo)]);
   return { ...(await summarize(repo, base, files)), base_ref: baseRef };
 };

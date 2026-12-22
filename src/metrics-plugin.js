@@ -79,7 +79,7 @@ const changesNesting = (node) => NESTING_TYPES.includes(node.type) && !isElseIf(
 
 const addConditional = (frame, node) => {
   const operators = CONDITION_TYPES.includes(node.type) ? countLogicalOperators(node.test) : 0;
-  if (operators < 2) return frame;
+  if (operators === 0) return frame;
   return { ...frame, conditionals: [...frame.conditionals, { line: node.loc.start.line, operators }] };
 };
 

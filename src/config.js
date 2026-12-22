@@ -1,0 +1,49 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { z } from 'zod';
+import { THRESHOLDS } from './smells.js';
+
+export const CONFIG_FILE = '.codehealth.json';
+
+const limit = z.number().int().min(1).optional();
+
+const configSchema = z.strictObject({
+  limits: z.strictObject(Object.fromEntries(Object.keys(THRESHOLDS).map((name) => [name, limit]))).default({}),
+  ignore: z.array(z.string().min(1)).default([]),
+  hotspots: z.strictObject({ excludeTests: z.boolean().default(false) }).prefault({}),
+});
+
+const describeIssue = (issue) => `${issue.path.join('.') || 'top level'}: ${issue.message}`;
+
+const parseConfig = (text, file) => {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${file} is not valid JSON: ${error.message}`);
+  }
+  const { success, data, error } = configSchema.safeParse(raw);
+  if (!success) throw new Error(`${file} is invalid. ${error.issues.map(describeIssue).join('; ')}`);
+  return data;
+};
+
+// Read on every call: the MCP server is long-lived and must notice edits.
+export const loadConfig = (root) => {
+  const file = root && path.join(root, CONFIG_FILE);
+  const config = file && existsSync(file) ? parseConfig(readFileSync(file, 'utf8'), file) : configSchema.parse({});
+  return { ...config, limits: { ...THRESHOLDS, ...config.limits } };
+};
+
+const findRoot = (directory) => {
+  if (existsSync(path.join(directory, '.git'))) return directory;
+  const parent = path.dirname(directory);
+  return parent === directory ? null : findRoot(parent);
+};
+
+export const configForFile = (filePath) => loadConfig(findRoot(path.dirname(path.resolve(filePath))));
+
+// A pattern is a glob from the repo root; naming a folder covers everything in it.
+export const isIgnored = (file, config) =>
+  config.ignore
+    .map((pattern) => pattern.replace(/^\.?\//, '').replace(/\/$/, ''))
+    .some((pattern) => path.matchesGlob(file, pattern) || path.matchesGlob(file, `${pattern}/**`));

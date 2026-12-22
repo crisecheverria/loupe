@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { isIgnored, loadConfig } from './config.js';
 import { git, isAnalyzable, repoRoot } from './git.js';
 import { reviewFile } from './review.js';
 
@@ -9,6 +10,7 @@ export const DEFAULT_LIMIT = 20;
 const MAX_SCORE = 10;
 const MAX_PENALTY = 9;
 const BATCH_SIZE = 16;
+const TEST_FILE = /(^|\/)(__tests__|__mocks__|tests?|e2e)\/|\.(test|spec)\.[^/]+$/;
 const RENAME_OR_COPY = /^[RC]/;
 
 const round = (value) => Math.round(value * 100) / 100;
@@ -68,13 +70,17 @@ const rank = async (repo, candidates, limit) => {
   return { hotspots: top, analyzed, errors };
 };
 
+const isCandidate = (name, config) =>
+  isAnalyzable(name) && !isIgnored(name, config) && !(config.hotspots.excludeTests && TEST_FILE.test(name));
+
 export const findHotspots = async (directory, { since = DEFAULT_SINCE, limit = DEFAULT_LIMIT } = {}) => {
   if (!Number.isInteger(limit) || limit < 1) throw new Error('limit must be a whole number of 1 or more');
   const repo = repoRoot(directory);
+  const config = loadConfig(repo);
   const prefix = git(directory, ['rev-parse', '--show-prefix']).replace(/\n$/, '');
   const candidates = [...commitCounts(repo, since)]
     .map(([name, commits]) => ({ name, commits }))
-    .filter(({ name }) => name.startsWith(prefix) && isAnalyzable(name) && existsSync(path.join(repo, name)))
+    .filter(({ name }) => name.startsWith(prefix) && isCandidate(name, config) && existsSync(path.join(repo, name)))
     .sort((a, b) => b.commits - a.commits);
   const { hotspots, analyzed, errors } = await rank(repo, candidates, limit);
   return { repo, since, metadata: { 'changed-file-count': candidates.length, 'analyzed-file-count': analyzed }, hotspots, errors };

@@ -12,7 +12,15 @@ const USAGE = `Usage:
   codehealth --hotspots [dir]     unhealthy files that change often: what to refactor first
     --since <date>                history to count (default "${DEFAULT_SINCE}")
     --limit <n>                   files to list (default ${DEFAULT_LIMIT})
-  codehealth --json ...           print JSON instead`;
+  codehealth --json ...           print JSON instead
+
+Settings: an optional .codehealth.json at the repo root, for example
+  {
+    "limits": { "complexity": 12, "functionLoc": 90 },
+    "ignore": ["public/js/texts.js", "legacy/", "**/*.stories.tsx"],
+    "hotspots": { "excludeTests": true }
+  }
+ignore applies to --changed, --branch and --hotspots; a file you name yourself is always reviewed.`;
 
 const HELP_FLAGS = ['--help', '-h'];
 
