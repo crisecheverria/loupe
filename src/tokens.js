@@ -12,16 +12,19 @@ export const createInterner = () => {
   return { idOf, unique: next };
 };
 
-// Imports look alike everywhere, so each one becomes a single token that matches nothing.
-export const readTokens = (absolutePath, interner) => {
-  const { ast } = parseForESLint(readFileSync(absolutePath, 'utf8'), {
+export const parseFile = (absolutePath) =>
+  parseForESLint(readFileSync(absolutePath, 'utf8'), {
     filePath: absolutePath,
     ecmaFeatures: { jsx: true },
     sourceType: 'module',
     tokens: true,
     loc: true,
     range: true,
-  });
+  }).ast;
+
+// Imports look alike everywhere, so each one becomes a single token that matches nothing.
+export const readTokens = (absolutePath, interner) => {
+  const ast = parseFile(absolutePath);
   const imports = ast.body.filter(isImport);
   let current = 0;
   const tokens = [];

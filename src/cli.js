@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { reviewFile } from './review.js';
 import { checkBranch, checkUncommitted } from './changes.js';
+import { checkAddedArchitecture, checkArchitecture } from './architecture.js';
 import { findAddedDuplicates, findDuplicates } from './duplicates.js';
 import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
 
@@ -17,15 +18,19 @@ const USAGE = `Usage:
     --changed                     only code you added since the last commit
     --branch <base>               only code added on this branch
     --limit <n>                   blocks to list (default ${DEFAULT_LIMIT})
+  codehealth --architecture [dir] circular, forbidden and undeclared imports (tests left out)
+    --changed                     only imports you added since the last commit
+    --branch <base>               only imports added on this branch
   codehealth --json ...           print JSON instead
 
 Settings: an optional .codehealth.json at the repo root, for example
   {
     "limits": { "complexity": 12, "functionLoc": 90 },
     "ignore": ["public/js/texts.js", "legacy/", "**/*.stories.tsx"],
-    "hotspots": { "excludeTests": true }
+    "hotspots": { "excludeTests": true },
+    "architecture": { "forbidden": [{ "from": "packages/ui/", "to": "packages/app/", "message": "ui is shared" }] }
   }
-ignore applies to --changed, --branch, --hotspots and --duplicates; a file you name yourself is always reviewed.`;
+ignore applies to --changed, --branch, --hotspots, --duplicates and --architecture; a file you name yourself is always reviewed.`;
 
 const HELP_FLAGS = ['--help', '-h'];
 
@@ -98,11 +103,26 @@ const reviewDuplicates = async (args, asJson) => {
   return { text: asJson ? JSON.stringify(report, null, 2) : duplicateLines(report).join('\n'), failed: false };
 };
 
+const architectureLines = ({ repo, metadata, findings, errors }) => [
+  `Architecture: ${metadata.total} problems (${metadata['checked-import-count']} imports checked in ${metadata['file-count']} files)`,
+  ...findings.map((f) => `${path.join(repo, f.name)}:${f.line}: [${f.rule}] ${f.details}`),
+  ...errors.map((e) => `${path.join(repo, e.name)}:1: error: ${e.error}`),
+];
+
+const reviewArchitecture = async (args, asJson) => {
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { changed: { type: 'boolean' }, branch: { type: 'string' } } });
+  const directory = path.resolve(positionals[0] ?? '.');
+  const onlyAdded = Boolean(values.changed) || values.branch !== undefined;
+  const report = onlyAdded ? checkAddedArchitecture(directory, { base: values.branch }) : checkArchitecture(directory);
+  return { text: asJson ? JSON.stringify(report, null, 2) : architectureLines(report).join('\n'), failed: onlyAdded && report.metadata.total > 0 };
+};
+
 const main = async (argv) => {
   const asJson = argv.includes('--json');
   const args = argv.filter((a) => a !== '--json');
   if (HELP_FLAGS.includes(args[0] ?? '--help')) return { text: USAGE, failed: args.length === 0 };
   if (args[0] === '--changed' || args[0] === '--branch') return reviewChanges(args, asJson);
+  if (args[0] === '--architecture') return reviewArchitecture(args.slice(1), asJson);
   if (args[0] === '--duplicates') return reviewDuplicates(args.slice(1), asJson);
   if (args[0] === '--hotspots') return reviewHotspots(args.slice(1), asJson);
   return { text: await reviewFiles(args, asJson), failed: false };

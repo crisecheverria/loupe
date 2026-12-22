@@ -5,6 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { reviewFile } from './review.js';
 import { checkBranch, checkUncommitted } from './changes.js';
+import { checkAddedArchitecture, checkArchitecture } from './architecture.js';
 import { findAddedDuplicates, findDuplicates } from './duplicates.js';
 import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
 import { CONFIG_FILE, loadConfig } from './config.js';
@@ -97,6 +98,23 @@ server.registerTool(
     const target = absolute(directory);
     if (scope === 'all') return json(findDuplicates(target, { limit }));
     return json(findAddedDuplicates(target, { base: scope === 'branch' ? base_ref : undefined, limit }));
+  }),
+);
+
+server.registerTool(
+  'code_health_architecture',
+  {
+    description: `Check JS/TS imports: circular imports, imports the repository forbids (architecture.forbidden in ${CONFIG_FILE}), and workspace packages used without being declared in package.json. Tests and ignored files are left out. Use scope "changed" after adding imports. ${OFFLINE}`,
+    inputSchema: {
+      directory: z.string().describe('Absolute path to a git repository, or with scope "all" a folder inside it.'),
+      scope: z.enum(['changed', 'branch', 'all']).default('changed').describe('changed: imports added since HEAD. branch: imports added since base_ref. all: everything in the directory.'),
+      base_ref: z.string().default('main').describe('Base for scope "branch" (default main).'),
+    },
+  },
+  run(async ({ directory, scope, base_ref }) => {
+    const target = absolute(directory);
+    if (scope === 'all') return json(checkArchitecture(target));
+    return json(checkAddedArchitecture(target, { base: scope === 'branch' ? base_ref : undefined }));
   }),
 );
 

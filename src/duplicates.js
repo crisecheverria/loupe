@@ -1,8 +1,8 @@
-import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { isIgnored, loadConfig } from './config.js';
+import { loadConfig } from './config.js';
 import { MIN_CLONE_TOKENS, windowHashes } from './duplication.js';
-import { addedLines, git, isAnalyzable, isTestFile, mergeBase, repoRoot, untrackedFiles } from './git.js';
+import { repoRoot } from './git.js';
+import { linesAdded, linesInFolder, repoFiles } from './repo-files.js';
 import { createInterner, readTokens } from './tokens.js';
 
 export const DEFAULT_LIMIT = 20;
@@ -95,17 +95,9 @@ const tokenRanges = (tokens, lines) => {
   return starts.map((start, k) => [start, ends[k]]);
 };
 
-const repoFiles = (repo) => {
-  const config = loadConfig(repo);
-  const names = git(repo, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0');
-  return [...new Set(names)].filter(
-    (name) => name && isAnalyzable(name) && !isTestFile(name) && !isIgnored(name, config) && existsSync(path.join(repo, name)),
-  );
-};
-
 const report = (repo, limit, linesToCheck) => {
   if (!Number.isInteger(limit) || limit < 1) throw new Error('limit must be a whole number of 1 or more');
-  const names = repoFiles(repo);
+  const names = repoFiles(repo, loadConfig(repo));
   const targets = new Map(names.map((name) => [name, linesToCheck(name)]).filter(([, lines]) => lines !== null));
   if (targets.size === 0) return { repo, metadata: { 'checked-file-count': 0, 'compared-file-count': names.length, total: 0 }, duplicates: [], errors: [] };
   const { files, errors } = loadFiles(repo, names);
@@ -118,18 +110,11 @@ const report = (repo, limit, linesToCheck) => {
   return { repo, metadata, duplicates: duplicates.slice(0, limit), errors };
 };
 
-const ALL_LINES = { has: () => true };
-
 // Every block in the folder that also exists in another file of the repo.
-export const findDuplicates = (directory, { limit = DEFAULT_LIMIT } = {}) => {
-  const prefix = git(directory, ['rev-parse', '--show-prefix']).replace(/\n$/, '');
-  return report(repoRoot(directory), limit, (name) => (name.startsWith(prefix) ? ALL_LINES : null));
-};
+export const findDuplicates = (directory, { limit = DEFAULT_LIMIT } = {}) => report(repoRoot(directory), limit, linesInFolder(directory));
 
 // Only code added since the base (default: uncommitted changes) that also exists in another file.
 export const findAddedDuplicates = (directory, { base, limit = DEFAULT_LIMIT } = {}) => {
   const repo = repoRoot(directory);
-  const added = addedLines(repo, base ? mergeBase(repo, base) : 'HEAD');
-  const untracked = new Set(untrackedFiles(repo));
-  return report(repo, limit, (name) => (untracked.has(name) ? ALL_LINES : added.get(name) ?? null));
+  return report(repo, limit, linesAdded(repo, base));
 };

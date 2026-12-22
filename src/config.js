@@ -10,6 +10,9 @@ const limit = z.number().int().min(1).optional();
 const configSchema = z.strictObject({
   limits: z.strictObject(Object.fromEntries(Object.keys(THRESHOLDS).map((name) => [name, limit]))).default({}),
   ignore: z.array(z.string().min(1)).default([]),
+  architecture: z
+    .strictObject({ forbidden: z.array(z.strictObject({ from: z.string().min(1), to: z.string().min(1), message: z.string().optional() })).default([]) })
+    .prefault({}),
   hotspots: z.strictObject({ excludeTests: z.boolean().default(false) }).prefault({}),
 });
 
@@ -60,7 +63,9 @@ const findRoot = (directory) => {
 export const configForFile = (filePath) => loadConfig(findRoot(path.dirname(path.resolve(filePath))));
 
 // A pattern is a glob from the repo root; naming a folder covers everything in it.
-export const isIgnored = (file, config) =>
-  config.ignore
-    .map((pattern) => pattern.replace(/^\.?\//, '').replace(/\/$/, ''))
-    .some((pattern) => path.matchesGlob(file, pattern) || path.matchesGlob(file, `${pattern}/**`));
+export const matchesPattern = (file, pattern) => {
+  const glob = pattern.replace(/^\.?\//, '').replace(/\/$/, '');
+  return path.matchesGlob(file, glob) || path.matchesGlob(file, `${glob}/**`);
+};
+
+export const isIgnored = (file, config) => config.ignore.some((pattern) => matchesPattern(file, pattern));
