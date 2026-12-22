@@ -83,3 +83,13 @@ test('a mistake in the config is an error, not ignored', () => {
   write(CONFIG_FILE, '{ nope');
   assert.throws(() => loadConfig(repo), /not valid JSON/);
 });
+
+test('a worktree uses the main checkout config unless it has its own', async () => {
+  const worktree = path.join(repo, 'trees/one');
+  git('worktree', 'add', '-q', worktree);
+  configure({ limits: { complexity: 30 } });
+  assert.equal(loadConfig(worktree).limits.complexity, 30);
+  assert.deepEqual((await reviewFile(path.join(worktree, 'src/app.js'))).review.map((f) => f.category), ['Complex Conditional']);
+  write(`trees/one/${CONFIG_FILE}`, JSON.stringify({ limits: { complexity: 40 } }));
+  assert.equal(loadConfig(worktree).limits.complexity, 40);
+});

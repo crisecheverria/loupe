@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { THRESHOLDS } from './smells.js';
@@ -27,10 +27,27 @@ const parseConfig = (text, file) => {
   return data;
 };
 
+// In a linked worktree `.git` is a file pointing to <main>/.git/worktrees/<name>, whose
+// `commondir` leads back to <main>/.git. Submodules have the file but no `commondir`.
+const mainCheckout = (root) => {
+  const dotGit = path.join(root, '.git');
+  if (!statSync(dotGit, { throwIfNoEntry: false })?.isFile()) return null;
+  const gitDir = path.resolve(root, readFileSync(dotGit, 'utf8').replace(/^gitdir:/, '').trim());
+  const pointer = path.join(gitDir, 'commondir');
+  return existsSync(pointer) ? path.dirname(path.resolve(gitDir, readFileSync(pointer, 'utf8').trim())) : null;
+};
+
+// The checkout's own file wins; a worktree without one uses the main checkout's.
+const findConfigFile = (root) =>
+  [root, root && mainCheckout(root)]
+    .filter(Boolean)
+    .map((directory) => path.join(directory, CONFIG_FILE))
+    .find((file) => existsSync(file));
+
 // Read on every call: the MCP server is long-lived and must notice edits.
 export const loadConfig = (root) => {
-  const file = root && path.join(root, CONFIG_FILE);
-  const config = file && existsSync(file) ? parseConfig(readFileSync(file, 'utf8'), file) : configSchema.parse({});
+  const file = findConfigFile(root);
+  const config = file ? parseConfig(readFileSync(file, 'utf8'), file) : configSchema.parse({});
   return { ...config, limits: { ...THRESHOLDS, ...config.limits } };
 };
 
