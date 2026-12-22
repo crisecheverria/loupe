@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Offline Code Health MCP server: ESLint + sonarjs metrics, no network",
+  "description": "Offline Code Health CLI and MCP server for JS/TS, Rust, Python, Go, Java and Lua",
   "bin": {
     "codehealth": "src/cli.js",
     "codehealth-mcp": "src/server.js"
@@ -13,9 +13,15 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@tree-sitter-grammars/tree-sitter-lua": "^0.4.1",
     "@typescript-eslint/parser": "^8.76.0",
     "eslint": "^10.17.0",
     "eslint-plugin-sonarjs": "^4.2.3",
+    "tree-sitter-go": "^0.25.0",
+    "tree-sitter-java": "^0.23.5",
+    "tree-sitter-python": "^0.25.0",
+    "tree-sitter-rust": "^0.24.0",
+    "web-tree-sitter": "^0.27.3",
     "zod": "^4.6.7"
   }
 }

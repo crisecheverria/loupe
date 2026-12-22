@@ -10,7 +10,7 @@ export const repoRoot = (repo) => git(repo, ['rev-parse', '--show-toplevel']).tr
 
 export const isAnalyzable = (file) => isSupported(file) && !GENERATED.test(file);
 
-const TEST_FILE = /(^|\/)(__tests__|__mocks__|tests?|e2e)\/|\.(test|spec)\.[^/]+$/;
+const TEST_FILE = /(^|\/)(__\w*tests?__|__mocks__|tests?|e2e)\/|\.(test|spec)\.[^/]+$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$|Tests?\.java$|_spec\.lua$/;
 
 export const isTestFile = (file) => TEST_FILE.test(file);
 

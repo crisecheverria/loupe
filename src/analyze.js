@@ -3,8 +3,10 @@ import tsParser from '@typescript-eslint/parser';
 import sonarjs from 'eslint-plugin-sonarjs';
 import { metricsPlugin } from './metrics-plugin.js';
 import { findClones } from './duplication.js';
+import { languageOf } from './languages.js';
+import { analyzeTree } from './tree-metrics.js';
 
-export const SUPPORTED_EXTENSIONS = ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'];
+const SUPPORTED_EXTENSIONS = ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'];
 
 const COGNITIVE_PATTERN = /Cognitive Complexity from (\d+)/;
 
@@ -51,7 +53,7 @@ const cognitiveScores = (messages, functions) =>
 
 const parseError = (messages) => messages.find((m) => m.fatal);
 
-export const analyzeSource = async (text, filePath) => {
+const analyzeScript = async (text, filePath) => {
   const [result] = await eslint.lintText(text, { filePath, warnIgnored: false });
   const messages = result?.messages ?? [];
   const fatal = parseError(messages);
@@ -68,5 +70,12 @@ export const analyzeSource = async (text, filePath) => {
   return { loc: file?.loc ?? 0, functions, clones: findClones(file?.tokens ?? []) };
 };
 
-export const isSupported = (filePath) =>
+export const isScript = (filePath) =>
   SUPPORTED_EXTENSIONS.some((ext) => filePath.endsWith(ext)) && !filePath.endsWith('.d.ts');
+
+export const isSupported = (filePath) => isScript(filePath) || Boolean(languageOf(filePath));
+
+export const analyzeSource = (text, filePath) => {
+  const language = languageOf(filePath);
+  return language ? analyzeTree(text, language) : analyzeScript(text, filePath);
+};

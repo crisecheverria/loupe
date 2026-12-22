@@ -13,6 +13,7 @@ const configSchema = z.strictObject({
   architecture: z
     .strictObject({ forbidden: z.array(z.strictObject({ from: z.string().min(1), to: z.string().min(1), message: z.string().optional() })).default([]) })
     .prefault({}),
+  unused: z.strictObject({ entries: z.array(z.string().min(1)).default([]) }).prefault({}),
   hotspots: z.strictObject({ excludeTests: z.boolean().default(false) }).prefault({}),
 });
 

@@ -8,11 +8,13 @@ import { checkBranch, checkUncommitted } from './changes.js';
 import { checkAddedArchitecture, checkArchitecture } from './architecture.js';
 import { findAddedDuplicates, findDuplicates } from './duplicates.js';
 import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
+import { findAddedUnused, findUnused } from './unused.js';
 import { CONFIG_FILE, loadConfig } from './config.js';
 import { repoRoot } from './git.js';
 
 const SCALE = 'Scores run from 10.0 (optimal) to 1.0. 9.0-9.9 is green, 4.0-8.9 yellow (technical debt), below 4.0 red.';
-const OFFLINE = 'Runs fully offline on this machine (ESLint + sonarjs metrics); nothing is sent anywhere.';
+const LANGUAGES = 'JS/TS, Rust, Python, Go, Java or Lua';
+const OFFLINE = 'Runs fully offline on this machine (ESLint, sonarjs and tree-sitter); nothing is sent anywhere.';
 
 const server = new McpServer({ name: 'codehealth', version: '0.1.0' });
 
@@ -28,12 +30,12 @@ const run = (handler) => async (args) => {
   }
 };
 
-const filePathInput = { file_path: z.string().describe('Absolute path to a JavaScript or TypeScript file.') };
+const filePathInput = { file_path: z.string().describe('Absolute path to the file.') };
 const repoInput = { git_repository_path: z.string().describe('Absolute path to a git repository.') };
 
 server.registerTool(
   'code_health_score',
-  { description: `Code Health score of one JS/TS file. ${SCALE} ${OFFLINE}`, inputSchema: filePathInput },
+  { description: `Code Health score of one ${LANGUAGES} file. ${SCALE} ${OFFLINE}`, inputSchema: filePathInput },
   run(async ({ file_path }) => {
     const result = await reviewFile(absolute(file_path));
     return result.error ? failure(result.error) : { content: [{ type: 'text', text: `Code Health score: ${result.score}` }] };
@@ -43,7 +45,7 @@ server.registerTool(
 server.registerTool(
   'code_health_review',
   {
-    description: `Detailed Code Health review of one JS/TS file: score plus code smells per function (Complex Method, Large Method, Brain Method, High Cognitive Complexity, Deep Nested Complexity, Bumpy Road, Complex Conditional, Excess Arguments, Code Duplication, Large File) with line numbers and the penalty each costs. ${SCALE} ${OFFLINE}`,
+    description: `Detailed Code Health review of one ${LANGUAGES} file: score plus code smells per function (Complex Method, Large Method, Brain Method, High Cognitive Complexity, Deep Nested Complexity, Bumpy Road, Complex Conditional, Excess Arguments, Code Duplication, Large File) with line numbers and the penalty each costs. ${SCALE} ${OFFLINE}`,
     inputSchema: filePathInput,
   },
   run(async ({ file_path }) => {
@@ -55,7 +57,7 @@ server.registerTool(
 server.registerTool(
   'pre_commit_code_health_safeguard',
   {
-    description: `Compare the Code Health of every modified, staged and untracked JS/TS file against HEAD. quality_gates is "failed" when a file degraded or a new file scores below 9. ${OFFLINE}`,
+    description: `Compare the Code Health of every modified, staged and untracked ${LANGUAGES} file against HEAD. quality_gates is "failed" when a file degraded or a new file scores below 9. ${OFFLINE}`,
     inputSchema: repoInput,
   },
   run(async ({ git_repository_path }) => json(await checkUncommitted(absolute(git_repository_path)))),
@@ -64,7 +66,7 @@ server.registerTool(
 server.registerTool(
   'analyze_change_set',
   {
-    description: `Branch-level Code Health check before a PR: compares every JS/TS file changed since the merge base with base_ref (committed and uncommitted). quality_gates is "failed" when a file degraded or a new file scores below 9. ${OFFLINE}`,
+    description: `Branch-level Code Health check before a PR: compares every ${LANGUAGES} file changed since the merge base with base_ref (committed and uncommitted). quality_gates is "failed" when a file degraded or a new file scores below 9. ${OFFLINE}`,
     inputSchema: { ...repoInput, base_ref: z.string().default('main').describe('Branch or ref to compare against (default main).') },
   },
   run(async ({ git_repository_path, base_ref }) => json(await checkBranch(absolute(git_repository_path), base_ref))),
@@ -73,7 +75,7 @@ server.registerTool(
 server.registerTool(
   'code_health_hotspots',
   {
-    description: `Rank the JS/TS files most worth refactoring: hotspot = (10 - Code Health) x commits in the period, so files that are both unhealthy and changed often come first. ${OFFLINE}`,
+    description: `Rank the ${LANGUAGES} files most worth refactoring: hotspot = (10 - Code Health) x commits in the period, so files that are both unhealthy and changed often come first. ${OFFLINE}`,
     inputSchema: {
       directory: z.string().describe('Absolute path to a git repository, or a folder inside it to look only there.'),
       since: z.string().default(DEFAULT_SINCE).describe(`How far back to count commits, as git accepts it (default "${DEFAULT_SINCE}").`),
@@ -101,21 +103,37 @@ server.registerTool(
   }),
 );
 
-server.registerTool(
-  'code_health_architecture',
-  {
-    description: `Check JS/TS imports: circular imports, imports the repository forbids (architecture.forbidden in ${CONFIG_FILE}), and workspace packages used without being declared in package.json. Tests and ignored files are left out. Use scope "changed" after adding imports. ${OFFLINE}`,
-    inputSchema: {
-      directory: z.string().describe('Absolute path to a git repository, or with scope "all" a folder inside it.'),
-      scope: z.enum(['changed', 'branch', 'all']).default('changed').describe('changed: imports added since HEAD. branch: imports added since base_ref. all: everything in the directory.'),
-      base_ref: z.string().default('main').describe('Base for scope "branch" (default main).'),
+// A check that covers a whole folder, or only what a change or a branch adds.
+const registerScopedTool = (name, description, what, { checkAll, checkAdded }) =>
+  server.registerTool(
+    name,
+    {
+      description: `${description} ${OFFLINE}`,
+      inputSchema: {
+        directory: z.string().describe('Absolute path to a git repository, or with scope "all" a folder inside it.'),
+        scope: z.enum(['changed', 'branch', 'all']).default('changed').describe(`changed: ${what} added since HEAD. branch: ${what} added since base_ref. all: everything in the directory.`),
+        base_ref: z.string().default('main').describe('Base for scope "branch" (default main).'),
+      },
     },
-  },
-  run(async ({ directory, scope, base_ref }) => {
-    const target = absolute(directory);
-    if (scope === 'all') return json(checkArchitecture(target));
-    return json(checkAddedArchitecture(target, { base: scope === 'branch' ? base_ref : undefined }));
-  }),
+    run(async ({ directory, scope, base_ref }) => {
+      const target = absolute(directory);
+      if (scope === 'all') return json(checkAll(target));
+      return json(checkAdded(target, { base: scope === 'branch' ? base_ref : undefined }));
+    }),
+  );
+
+registerScopedTool(
+  'code_health_architecture',
+  `Check JS/TS imports: circular imports, imports the repository forbids (architecture.forbidden in ${CONFIG_FILE}), and workspace packages used without being declared in package.json. Tests and ignored files are left out. Use scope "changed" after adding imports.`,
+  'imports',
+  { checkAll: checkArchitecture, checkAdded: checkAddedArchitecture },
+);
+
+registerScopedTool(
+  'code_health_unused',
+  `Find JS/TS files, exports and package.json dependencies that nothing uses, and files only tests use. Entry points are found from configs, scripts and path strings; name others under unused.entries in ${CONFIG_FILE}. Check a finding before deleting it.`,
+  'code',
+  { checkAll: findUnused, checkAdded: findAddedUnused },
 );
 
 server.registerTool(

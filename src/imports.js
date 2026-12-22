@@ -26,13 +26,12 @@ const callImports = ({ tokens }) =>
     if (!kind || tokens[i + 1]?.value !== '(') return [];
     const argument = tokens[i + 2];
     if (argument.type !== 'String') return [];
-    return [{ specifier: argument.value.slice(1, -1), line: token.loc.start.line, endLine: argument.loc.end.line, kind }];
+    return [{ specifier: argument.value.slice(1, -1), line: token.loc.start.line, endLine: argument.loc.end.line, kind, call: true }];
   });
 
-export const readImports = (absolutePath) => {
-  const ast = parseFile(absolutePath);
-  return [...staticImports(ast), ...callImports(ast)];
-};
+export const importsOf = (ast) => [...staticImports(ast), ...callImports(ast)];
+
+export const readImports = (absolutePath) => importsOf(parseFile(absolutePath));
 
 const candidates = (base) => [
   base,
