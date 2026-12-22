@@ -2,12 +2,14 @@
 //   functions  outermost ones are measured; functions inside them count towards their parent
 //   branches   each adds a path (cyclomatic complexity); nesting: each adds a level of depth
 //   arms       cases of a switch or match: a path each, but no level; `fallback` ones are free
+//   gaps       valid code the grammar can't read, blanked out so the rest still parses
 //   imports    left out when looking for duplicates
 //   chained    `else if` written as its own node
 //   logical    operators that add a path; conditionOnly ones count only in a condition's size
 const LANGUAGES = [
   {
     extensions: ['.rs'],
+    gaps: [/&raw\b(?!\s+(?:const|mut)\b)/g, /\bunsafe(?=\s+extern\b)/g],
     imports: ['use_declaration'],
     wasm: 'tree-sitter-rust/tree-sitter-rust.wasm',
     functions: ['function_item'],

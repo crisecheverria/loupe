@@ -1,5 +1,5 @@
 import { findClones } from './duplication.js';
-import { leaves, parseTree } from './syntax-tree.js';
+import { leaves, parseTree, syntaxError } from './syntax-tree.js';
 
 const has = (list, value) => Boolean(list?.includes(value));
 
@@ -113,8 +113,14 @@ const functionReport = (node, text, language) => {
 const outermostFunctions = (node, language) =>
   has(language.functions, node.type) ? [node] : node.children.flatMap((child) => outermostFunctions(child, language));
 
+// Keeps the length, so positions still fit the original text. `&raw` stays a value.
+const withoutGaps = (text, language) =>
+  (language.gaps ?? []).reduce((code, gap) => code.replace(gap, (found) => (found.startsWith('&') ? found.replace(/\w/g, 'x') : ' '.repeat(found.length))), text);
+
 export const analyzeTree = async (text, language) => {
-  const root = await parseTree(text, language.wasm);
+  const root = await parseTree(withoutGaps(text, language), language.wasm);
+  const broken = syntaxError(root);
+  if (broken) return { error: `Parse error at line ${broken.line}` };
   const tokens = leaves(root).map((leaf) => ({ value: text.slice(leaf.start, leaf.end), line: leaf.line, endLine: leaf.endLine }));
   return {
     loc: codeLines(tokens),

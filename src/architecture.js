@@ -18,6 +18,12 @@ const createScriptReader = (repo, files, packages) => {
     });
 };
 
+// An import of a whole package or folder is judged by the folder.
+const targetName = (edge) => edge.to ?? `${edge.dir ?? edge.via.dir}/`;
+
+// `from a import x, y` names one module twice.
+const oncePerStatement = (edges) => [...new Map(edges.map((edge) => [[edge.from, edge.line, edge.kind, targetName(edge)].join('\0'), edge])).values()];
+
 const readAllImports = async (repo, files, packages) => {
   const readScript = createScriptReader(repo, files.filter(isScript), packages);
   const readOther = createImportReader(repo, files);
@@ -30,7 +36,7 @@ const readAllImports = async (repo, files, packages) => {
       errors.push({ name: from, error: error.message });
     }
   }
-  return { edges, errors };
+  return { edges: oncePerStatement(edges), errors };
 };
 
 const packageOf = (packages) => {
@@ -39,9 +45,6 @@ const packageOf = (packages) => {
 };
 
 const finding = (rule, edge, details) => ({ rule, name: edge.from, line: edge.line, details });
-
-// An import of a whole package or folder is judged by the folder.
-const targetName = (edge) => edge.to ?? `${edge.dir ?? edge.via.dir}/`;
 
 const forbiddenImports = (edges, rules) =>
   edges.flatMap((edge) =>
@@ -90,7 +93,7 @@ const isOnLines = (edge, lines) => {
 const check = async (repo, linesToCheck, onlyAdded) => {
   const config = loadConfig(repo);
   const { names: files } = selectFiles(repo, config, linesToCheck);
-  const packages = readPackages(repo);
+  const { packages, errors: packageErrors } = readPackages(repo, config);
   const { edges, errors } = await readAllImports(repo, files, packages);
   const isChecked = (edge) => isOnLines(edge, linesToCheck(edge.from));
   const checked = edges.filter(isChecked);
@@ -99,7 +102,7 @@ const check = async (repo, linesToCheck, onlyAdded) => {
     ...undeclaredPackages(checked, packageOf(packages)),
     ...circularImports(edges, isChecked, onlyAdded),
   ];
-  return { repo, metadata: { 'file-count': files.length, 'checked-import-count': checked.length, total: findings.length }, findings, errors };
+  return { repo, metadata: { 'file-count': files.length, 'checked-import-count': checked.length, total: findings.length }, findings, errors: [...packageErrors, ...errors] };
 };
 
 export const checkArchitecture = (directory) => check(repoRoot(directory), linesInFolder(directory), false);

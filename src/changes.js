@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isIgnored, loadConfig } from './config.js';
-import { git, isAnalyzable, lines, mergeBase, repoRoot, untrackedFiles } from './git.js';
+import { git, isAnalyzable, mergeBase, names, repoRoot, untrackedFiles } from './git.js';
 import { reviewSource } from './review.js';
 
 const NEW_FILE_MIN_SCORE = 9;
@@ -14,7 +14,7 @@ const tryGit = (repo, args) => {
   }
 };
 
-const changedSince = (repo, ref) => lines(git(repo, ['diff', '--name-only', '--diff-filter=d', ref]));
+const changedSince = (repo, ref) => names(git(repo, ['diff', '-z', '--name-only', '--diff-filter=d', ref]));
 
 const uniqueSupported = (repo, files) => {
   const config = loadConfig(repo);
@@ -71,7 +71,7 @@ const summarize = async (repo, ref, files) => {
   const failing = results.filter((r) => r.verdict === 'degraded' || r.verdict === 'new-unhealthy');
   return {
     quality_gates: failing.length === 0 ? 'passed' : 'failed',
-    metadata: { base: ref, 'checked-file-count': files.length, failing: failing.map((r) => r.name) },
+    metadata: { base: ref, 'checked-file-count': files.length, failing: failing.map((r) => r.name), unreadable: results.filter((r) => r.error).map((r) => r.name) },
     results,
   };
 };

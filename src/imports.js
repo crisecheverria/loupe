@@ -61,8 +61,11 @@ export const createResolver = (files, packages, aliasTargets = () => []) => {
     }
     const { name, subpath } = splitSpecifier(specifier);
     const via = byName.get(name);
-    if (via) return { file: firstKnown(packageBases(via, subpath)), via };
+    const inPackage = via && firstKnown(packageBases(via, subpath));
+    if (inPackage) return { file: inPackage, via };
+    // An alias may start like a package's name.
     const file = firstKnown(aliasTargets(from, specifier));
-    return file && { file, via: null };
+    if (file) return { file, via: null };
+    return via ? { file: null, via } : null;
   };
 };

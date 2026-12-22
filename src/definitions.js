@@ -21,6 +21,9 @@ const rustAttributes = (node, text) => {
 
 const annotated = (node, text) => /@\w/.test(node.children.filter((c) => c.type === 'modifiers').map((c) => text.slice(c.start, c.end)).join());
 
+// A method of a Python class with a base class may override one a library calls.
+const isInheritingMethod = (node) => node.type === 'function_definition' && node.parent.parent?.type === 'class_definition' && Boolean(child(node.parent.parent, 'superclasses'));
+
 // What defines a name, and which of those something outside the code may call:
 // trait and interface methods, decorated or annotated code, accessors, entry points.
 const RULES = {
@@ -33,9 +36,13 @@ const RULES = {
   },
   '.py': {
     types: ['function_definition', 'class_definition'],
-    calledElsewhere: (node, name) => /^(__.*__|test_.*)$/.test(name) || node.parent.type === 'decorated_definition',
+    calledElsewhere: (node, name) => /^(__.*__|test_.*)$/.test(name) || node.parent.type === 'decorated_definition' || isInheritingMethod(node),
   },
-  '.go': { types: ['function_declaration', 'method_declaration', 'type_spec'], calledElsewhere: (_, name) => ['main', 'init'].includes(name) },
+  '.go': {
+    types: ['function_declaration', 'method_declaration', 'type_spec'],
+    // An exported method may satisfy an interface of a library, such as error or http.Handler.
+    calledElsewhere: (node, name) => ['main', 'init'].includes(name) || (node.type === 'method_declaration' && /^[A-Z]/.test(name)),
+  },
   '.java': {
     types: ['method_declaration', 'class_declaration', 'interface_declaration', 'enum_declaration', 'record_declaration'],
     calledElsewhere: (node, name, text) => name === 'main' || /^(get|set|is)[A-Z]/.test(name) || annotated(node, text),

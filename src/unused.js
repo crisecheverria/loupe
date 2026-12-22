@@ -2,13 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createAliasResolver } from './aliases.js';
 import { isScript, isSupported } from './analyze.js';
-import { loadConfig, matchesPattern } from './config.js';
+import { isIgnored, loadConfig, matchesPattern } from './config.js';
 import { countMentions, orphanRustFiles, readDefinitions } from './definitions.js';
 import { findEntries } from './entries.js';
 import { git, isTestFile, repoRoot } from './git.js';
 import { createResolver, importsOf } from './imports.js';
 import { readNames } from './module-names.js';
-import { readPackages } from './packages.js';
+import { builtSources, readPackages } from './packages.js';
 import { allFiles, linesAdded, linesInFolder, repoFiles, selectFiles } from './repo-files.js';
 import { parseFile } from './tokens.js';
 
@@ -48,9 +48,9 @@ const passedOn = (module, name) =>
     .map((r) => ({ to: r.to, name: r.name === null ? name : r.original }));
 
 // Follows every imported name through `export ... from` to the file that defines it.
-const usedNames = (modules) => {
+const usedNames = (modules, published) => {
   const used = new Set();
-  const queue = [...modules.values()].flatMap((module) => [...module.imports, ...wholeModule(module)]);
+  const queue = [...published.map((to) => ({ to, name: '*' })), ...[...modules.values()].flatMap((module) => [...module.imports, ...wholeModule(module)])];
   for (const { to, name } of queue) {
     const key = `${to}\0${name}`;
     if (used.has(key)) continue;
@@ -79,7 +79,7 @@ const QUOTED_NAME = `['"\`~](@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9._-]+`;
 
 const mentionedPackages = (repo, dir) => {
   try {
-    const found = git(repo, ['grep', '--untracked', '-hoIE', QUOTED_NAME, '--', dir, ':!*package.json', ':!*package-lock.json']);
+    const found = git(repo, ['grep', '--untracked', '--no-line-number', '--no-column', '--no-color', '-hoIE', QUOTED_NAME, '--', dir, ':!*package.json', ':!*package-lock.json']);
     return new Set(found.split('\n').map((text) => text.slice(1)));
   } catch {
     return new Set();
@@ -106,25 +106,32 @@ const unusedDependencies = (repo, packages) =>
       .map((name) => finding('Unused dependency', file, lineOf(repo, file, name), `${name} is not mentioned in ${dir === '.' ? 'the repo' : dir}`));
   });
 
-const publicFiles = (packages, resolve) => packages.filter((pkg) => pkg.isPublic).map((pkg) => resolve('', pkg.name)?.file).filter(Boolean);
+const mainFile = (pkg, resolve) => resolve('', pkg.name)?.file;
+
+// Where code outside the repo enters a package: a published one's main file, and the sources of its built files.
+const packageEntries = (packages, resolve) =>
+  packages.flatMap((pkg) => [pkg.isPublic && mainFile(pkg, resolve), ...builtSources(pkg).map((source) => resolve('', source)?.file)]).filter(Boolean);
 
 const checkScripts = (repo, config, allNames) => {
   const files = allNames.filter(isScript);
-  const packages = readPackages(repo);
+  const { packages, errors: packageErrors } = readPackages(repo, config);
   const resolve = createResolver(files, packages, createAliasResolver(repo));
   const { modules, errors } = readModules(repo, files, resolve);
   const strings = [...modules].filter(([name]) => !isTestFile(name)).flatMap(([, module]) => {
     const imported = new Set(module.targets.map((t) => t.specifier));
     return module.strings.filter((text) => !imported.has(text));
   });
-  const entries = new Set([...findEntries(repo, files.filter((name) => !isTestFile(name)), strings, config.unused.entries), ...publicFiles(packages, resolve)]);
+  const entries = new Set([...findEntries(repo, files.filter((name) => !isTestFile(name)), strings, config.unused.entries), ...packageEntries(packages, resolve)]);
   modules.forEach((module, name) => module.hasGraphql && !isTestFile(name) && entries.add(name));
+  // Everything that uses a private package is in the repo, so passing a name on isn't a use there.
+  const internal = new Set(packages.filter((pkg) => !pkg.isPublic).map((pkg) => mainFile(pkg, resolve)));
+  const published = [...entries].filter((name) => !internal.has(name));
   const live = reachableFrom(entries, modules);
   const tested = reachableFrom(files.filter(isTestFile), modules);
   const reported = repoFiles(repo, config, files).filter((name) => modules.has(name));
   const exportsToCheck = reported.filter((name) => live.has(name) && !entries.has(name));
-  const findings = [...unusedFiles(reported, live, tested), ...unusedExports(exportsToCheck, modules, usedNames(modules)), ...unusedDependencies(repo, packages)];
-  return { findings, errors, entries: entries.size };
+  const findings = [...unusedFiles(reported, live, tested), ...unusedExports(exportsToCheck, modules, usedNames(modules, published)), ...unusedDependencies(repo, packages.filter((pkg) => !isIgnored(pkg.file, config)))];
+  return { findings, errors: [...packageErrors, ...errors], entries: entries.size };
 };
 
 const isEntry = (name, config) => config.unused.entries.some((pattern) => matchesPattern(name, pattern));

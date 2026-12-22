@@ -7,6 +7,22 @@ import { createInterner, readTokens } from './tokens.js';
 
 export const DEFAULT_LIMIT = 20;
 
+const LONGEST_PATTERN = 30;
+
+// Windows that only repeat a short pattern, such as a list of zeros, aren't copied code,
+// and matching each with every other one would take forever. NaN never equals anything.
+const distinctHashes = (ids) => {
+  const hashes = windowHashes(ids);
+  for (let period = 1; period <= LONGEST_PATTERN; period += 1) {
+    let run = 0;
+    for (let i = ids.length - period - 1; i >= 0; i -= 1) {
+      run = ids[i] === ids[i + period] ? run + 1 : 0;
+      if (run >= MIN_CLONE_TOKENS - period && i < hashes.length) hashes[i] = NaN;
+    }
+  }
+  return hashes;
+};
+
 const loadFiles = async (repo, names) => {
   const interner = createInterner();
   const files = [];
@@ -14,7 +30,7 @@ const loadFiles = async (repo, names) => {
   for (const name of names) {
     try {
       const tokens = await readTokens(path.join(repo, name), interner);
-      files.push({ name, tokens, hashes: windowHashes(tokens.map((t) => t.id)), covered: new Uint8Array(tokens.length) });
+      files.push({ name, tokens, hashes: distinctHashes(tokens.map((t) => t.id)), covered: new Uint8Array(tokens.length) });
     } catch (error) {
       errors.push({ name, error: error.message });
     }
@@ -49,7 +65,7 @@ const matchesInRange = (file, [from, to], places) => {
   const matches = [];
   for (let start = from; start + MIN_CLONE_TOKENS <= to; start += 1) {
     const others = (places.get(file.hashes[start]) ?? []).filter((place) => place.file !== file);
-    const fresh = others.filter((place) => start === from || !sameToken(file, start - 1, place.file, place.start - 1));
+    const fresh = others.filter((place) => start === from || Number.isNaN(file.hashes[start - 1]) || !sameToken(file, start - 1, place.file, place.start - 1));
     matches.push(...fresh.map((place) => ({ file, start, length: matchLength(file, start, to, place), copy: place })));
   }
   return matches.filter((match) => match.length >= MIN_CLONE_TOKENS);

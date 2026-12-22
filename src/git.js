@@ -16,9 +16,10 @@ const TEST_FILE = /(^|\/)(__\w*tests?__|__mocks__|tests?|e2e)\/|\.(test|spec)\.[
 
 export const isTestFile = (file) => TEST_FILE.test(file);
 
-export const lines = (output) => output.split('\n').filter(Boolean);
+// With -z git separates names by NUL and never quotes them, whatever characters they have.
+export const names = (output) => output.split('\0').filter(Boolean);
 
-export const untrackedFiles = (repo) => lines(git(repo, ['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard']));
+export const untrackedFiles = (repo) => names(git(repo, ['ls-files', '-z', '--others', '--exclude-standard']));
 
 // Tracked and new files with this name, in any folder.
 export const filesNamed = (repo, name) => {

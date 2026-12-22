@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseForESLint } from '@typescript-eslint/parser';
 import { languageOf } from './languages.js';
-import { leaves, parseTree } from './syntax-tree.js';
+import { isComment, leaves, parseTree } from './syntax-tree.js';
 
 const isImport = (node) => node.type === 'ImportDeclaration' || (node.type.startsWith('Export') && Boolean(node.source));
 
@@ -48,6 +48,7 @@ const isTestModule = (node, text) => {
 
 // The same for the other languages; a Rust file's own test module is left out like test files are.
 const treeTokens = (node, { text, language, interner }) => {
+  if (isComment(node)) return [];
   if (language.imports?.includes(node.type) || isTestModule(node, text)) return [{ id: interner.unique(), line: node.line, endLine: node.line }];
   const isSplit = node.children.length > 0 && leaves(node)[0] !== node;
   if (isSplit) return node.children.flatMap((child) => treeTokens(child, { text, language, interner }));

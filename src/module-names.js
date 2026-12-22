@@ -18,14 +18,16 @@ const patternNames = (pattern) => {
 const declaredNames = (declaration) =>
   declaration.type === 'VariableDeclaration' ? declaration.declarations.flatMap((d) => patternNames(d.id)) : patternNames(declaration.id);
 
-const exported = (name, local, node) => ({ name, local, line: node.loc.start.line });
+// `mentions` is how often the export itself names the local: once where it is declared,
+// and once more when `export { a }` or `export default a` stands apart from that.
+const exported = (name, local, node, mentions = 1) => ({ name, local, line: node.loc.start.line, mentions });
 
 // `export` in front of a declaration, or `export { a, b as c }` without a source.
 const localExports = (node) => {
-  if (node.type === 'ExportDefaultDeclaration') return [exported('default', nameOf(node.declaration.id ?? node.declaration), node)];
+  if (node.type === 'ExportDefaultDeclaration') return [exported('default', nameOf(node.declaration.id ?? node.declaration), node, node.declaration.type === 'Identifier' ? 2 : 1)];
   if (node.type !== 'ExportNamedDeclaration' || node.source) return [];
   if (node.declaration) return declaredNames(node.declaration).map((id) => exported(id.name, id.name, id));
-  return node.specifiers.map((s) => exported(nameOf(s.exported), nameOf(s.local), s));
+  return node.specifiers.map((s) => exported(nameOf(s.exported), nameOf(s.local), s, 2));
 };
 
 const IMPORTED = {
@@ -58,7 +60,7 @@ const hasGraphql = ({ tokens }) => tokens.some((t, i) => GRAPHQL_TAG.test(t.valu
 export const readNames = (ast) => {
   const counts = countIdentifiers(ast.tokens);
   return {
-    exports: ast.body.flatMap(localExports).map((e) => ({ ...e, usedInFile: counts.get(e.local) > 1 })),
+    exports: ast.body.flatMap(localExports).map((e) => ({ ...e, usedInFile: counts.get(e.local) > e.mentions })),
     hasGraphql: hasGraphql(ast),
     reExports: ast.body.flatMap(reExports),
     imports: ast.body.flatMap(importedNames),

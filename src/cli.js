@@ -50,8 +50,10 @@ const quickfixLines = (result) =>
         ...result.review.map((f) => `${result.path}:${f.line}: [${f.category}] ${f.function ? `${f.function}: ` : ''}${f.details} (-${f.penalty})`),
       ];
 
+const unreadableNote = ({ unreadable }) => (unreadable.length > 0 ? `, ${unreadable.length} could not be read and were NOT checked` : '');
+
 const changeLines = (repo, report) => [
-  `Quality gates: ${report.quality_gates} (${report.metadata['checked-file-count']} files vs ${report.metadata.base.slice(0, 10)})`,
+  `Quality gates: ${report.quality_gates} (${report.metadata['checked-file-count']} files vs ${report.metadata.base.slice(0, 10)}${unreadableNote(report.metadata)})`,
   ...report.results.flatMap((r) => [
     `${path.join(repo, r.name)}:1: ${r.verdict} ${r['old-score'] ?? '-'} -> ${r['new-score'] ?? '-'}${r.error ? ` ${r.error}` : ''}`,
     ...(r.findings ?? []).map((f) => `${path.join(repo, r.name)}:${f.line}: ${f.change} [${f.category}] ${f.function ? `${f.function}: ` : ''}${f.details}`),

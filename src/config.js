@@ -66,7 +66,9 @@ export const configForFile = (filePath) => loadConfig(findRoot(path.dirname(path
 // A pattern is a glob from the repo root; naming a folder covers everything in it.
 export const matchesPattern = (file, pattern) => {
   const glob = pattern.replace(/^\.?\//, '').replace(/\/$/, '');
-  return path.matchesGlob(file, glob) || path.matchesGlob(file, `${glob}/**`);
+  const parts = file.split('/');
+  // Compared as plain text too, for names such as app/[id].
+  return parts.map((_, i) => parts.slice(0, i + 1).join('/')).some((name) => name === glob || path.matchesGlob(name, glob));
 };
 
 export const isIgnored = (file, config) => config.ignore.some((pattern) => matchesPattern(file, pattern));

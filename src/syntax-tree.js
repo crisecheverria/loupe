@@ -4,15 +4,24 @@ import { Language, Parser } from 'web-tree-sitter';
 const { resolve } = createRequire(import.meta.url);
 const parsers = new Map();
 
+let runtime = null;
+
+// One shared runtime: starting it twice at the same time gives earlier parsers the wrong memory.
+const startRuntime = () => (runtime ??= Parser.init());
+
 const createParser = async (wasm) => {
-  await Parser.init();
+  await startRuntime();
   const parser = new Parser();
   parser.setLanguage(await Language.load(resolve(wasm)));
   return parser;
 };
 
 const parserFor = (wasm) => {
-  if (!parsers.has(wasm)) parsers.set(wasm, createParser(wasm));
+  if (!parsers.has(wasm)) {
+    const parser = createParser(wasm);
+    parser.catch(() => parsers.delete(wasm));
+    parsers.set(wasm, parser);
+  }
   return parsers.get(wasm);
 };
 
@@ -21,6 +30,7 @@ const copyNode = (cursor, parent) => {
   const node = {
     type: cursor.nodeType,
     field: cursor.currentFieldName,
+    isError: cursor.nodeType === 'ERROR' || cursor.nodeIsMissing,
     parent,
     line: cursor.startPosition.row + 1,
     endLine: cursor.endPosition.row + 1,
@@ -48,7 +58,17 @@ export const parseTree = async (text, wasm) => {
   }
 };
 
-const isComment = (node) => node.type.includes('comment');
+export const isComment = (node) => node.type.includes('comment');
+
+// The first place the parser had to skip or make up code, if any.
+export const syntaxError = (node) => {
+  if (node.isError) return node;
+  for (const child of node.children) {
+    const found = syntaxError(child);
+    if (found) return found;
+  }
+  return null;
+};
 
 // A string is one token, as in JavaScript, not quotes and content apart.
 const STRING = /^(string|string_literal|raw_string_literal|interpreted_string_literal|char_literal)$/;
