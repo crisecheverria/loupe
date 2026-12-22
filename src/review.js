@@ -1,0 +1,13 @@
+import { readFile } from 'node:fs/promises';
+import { analyzeSource, isSupported } from './analyze.js';
+import { detectSmells, scoreOf } from './smells.js';
+
+export const reviewSource = async (text, filePath) => {
+  if (!isSupported(filePath)) return { path: filePath, error: 'Unsupported file type: only JavaScript and TypeScript files are analyzed.' };
+  const analysis = await analyzeSource(text, filePath);
+  if (analysis.error) return { path: filePath, error: analysis.error };
+  const review = detectSmells(analysis, filePath);
+  return { path: filePath, score: scoreOf(review), review };
+};
+
+export const reviewFile = async (filePath) => reviewSource(await readFile(filePath, 'utf8'), filePath);
