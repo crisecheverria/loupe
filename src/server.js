@@ -5,6 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { reviewFile } from './review.js';
 import { checkBranch, checkUncommitted } from './changes.js';
+import { findAddedDuplicates, findDuplicates } from './duplicates.js';
 import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
 import { CONFIG_FILE, loadConfig } from './config.js';
 import { repoRoot } from './git.js';
@@ -79,6 +80,24 @@ server.registerTool(
     },
   },
   run(async ({ directory, since, limit }) => json(await findHotspots(absolute(directory), { since, limit }))),
+);
+
+server.registerTool(
+  'code_health_duplicates',
+  {
+    description: `Find JS/TS code that also exists in another file of the repository (tests, imports and ignored files are left out). Use scope "changed" after writing code, to catch a helper that already exists. Informational: it does not affect scores. ${OFFLINE}`,
+    inputSchema: {
+      directory: z.string().describe('Absolute path to a git repository, or with scope "all" a folder inside it.'),
+      scope: z.enum(['changed', 'branch', 'all']).default('changed').describe('changed: code added since HEAD. branch: code added since base_ref. all: everything in the directory.'),
+      base_ref: z.string().default('main').describe('Base for scope "branch" (default main).'),
+      limit: z.number().int().min(1).default(DEFAULT_LIMIT).describe(`How many blocks to list, longest first (default ${DEFAULT_LIMIT}).`),
+    },
+  },
+  run(async ({ directory, scope, base_ref, limit }) => {
+    const target = absolute(directory);
+    if (scope === 'all') return json(findDuplicates(target, { limit }));
+    return json(findAddedDuplicates(target, { base: scope === 'branch' ? base_ref : undefined, limit }));
+  }),
 );
 
 server.registerTool(

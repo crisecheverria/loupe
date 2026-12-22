@@ -9,3 +9,35 @@ export const git = (repo, args) =>
 export const repoRoot = (repo) => git(repo, ['rev-parse', '--show-toplevel']).trim();
 
 export const isAnalyzable = (file) => isSupported(file) && !GENERATED.test(file);
+
+const TEST_FILE = /(^|\/)(__tests__|__mocks__|tests?|e2e)\/|\.(test|spec)\.[^/]+$/;
+
+export const isTestFile = (file) => TEST_FILE.test(file);
+
+export const lines = (output) => output.split('\n').filter(Boolean);
+
+export const untrackedFiles = (repo) => lines(git(repo, ['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard']));
+
+export const mergeBase = (repo, ref) => git(repo, ['merge-base', ref, 'HEAD']).trim();
+
+const HUNK = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+
+// Line numbers added per file since the ref. Hunk bodies are skipped by their length,
+// so code that looks like a diff header can't be mistaken for one.
+export const addedLines = (repo, ref) => {
+  const diff = git(repo, ['-c', 'core.quotepath=false', 'diff', '-U0', '-M', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', ref]).split('\n');
+  const added = new Map();
+  let current = null;
+  for (let i = 0; i < diff.length; i += 1) {
+    const hunk = HUNK.exec(diff[i]);
+    if (hunk) {
+      const [removed, first, count] = [Number(hunk[1] ?? 1), Number(hunk[2]), Number(hunk[3] ?? 1)];
+      Array.from({ length: count }, (_, k) => current.add(first + k));
+      i += removed + count;
+    } else if (diff[i].startsWith('+++ ')) {
+      current = new Set();
+      added.set(diff[i].slice('+++ b/'.length).replace(/\t$/, ''), current);
+    }
+  }
+  return added;
+};

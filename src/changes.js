@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isIgnored, loadConfig } from './config.js';
-import { git, isAnalyzable, repoRoot } from './git.js';
+import { git, isAnalyzable, lines, mergeBase, repoRoot, untrackedFiles } from './git.js';
 import { reviewSource } from './review.js';
 
 const NEW_FILE_MIN_SCORE = 9;
@@ -13,10 +13,6 @@ const tryGit = (repo, args) => {
     return null;
   }
 };
-
-const lines = (output) => (output ?? '').split('\n').filter(Boolean);
-
-const untrackedFiles = (repo) => lines(git(repo, ['ls-files', '--others', '--exclude-standard']));
 
 const changedSince = (repo, ref) => lines(git(repo, ['diff', '--name-only', '--diff-filter=d', ref]));
 
@@ -85,7 +81,7 @@ export const checkUncommitted = async (repoPath) => {
 
 export const checkBranch = async (repoPath, baseRef = 'main') => {
   const repo = repoRoot(repoPath);
-  const base = git(repo, ['merge-base', baseRef, 'HEAD']).trim();
+  const base = mergeBase(repo, baseRef);
   const files = uniqueSupported(repo, [...changedSince(repo, base), ...untrackedFiles(repo)]);
   return { ...(await summarize(repo, base, files)), base_ref: baseRef };
 };

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { isIgnored, loadConfig } from './config.js';
-import { git, isAnalyzable, repoRoot } from './git.js';
+import { git, isAnalyzable, isTestFile, repoRoot } from './git.js';
 import { reviewFile } from './review.js';
 
 export const DEFAULT_SINCE = '6 months ago';
@@ -10,7 +10,6 @@ export const DEFAULT_LIMIT = 20;
 const MAX_SCORE = 10;
 const MAX_PENALTY = 9;
 const BATCH_SIZE = 16;
-const TEST_FILE = /(^|\/)(__tests__|__mocks__|tests?|e2e)\/|\.(test|spec)\.[^/]+$/;
 const RENAME_OR_COPY = /^[RC]/;
 
 const round = (value) => Math.round(value * 100) / 100;
@@ -71,7 +70,7 @@ const rank = async (repo, candidates, limit) => {
 };
 
 const isCandidate = (name, config) =>
-  isAnalyzable(name) && !isIgnored(name, config) && !(config.hotspots.excludeTests && TEST_FILE.test(name));
+  isAnalyzable(name) && !isIgnored(name, config) && !(config.hotspots.excludeTests && isTestFile(name));
 
 export const findHotspots = async (directory, { since = DEFAULT_SINCE, limit = DEFAULT_LIMIT } = {}) => {
   if (!Number.isInteger(limit) || limit < 1) throw new Error('limit must be a whole number of 1 or more');

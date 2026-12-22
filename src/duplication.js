@@ -16,7 +16,7 @@ const prefixHashes = (ids, modulus) =>
 
 const power = (modulus) => Array.from({ length: MIN_CLONE_TOKENS }).reduce((p) => (p * BASE) % modulus, 1);
 
-const windowHashes = (ids) => {
+export const windowHashes = (ids) => {
   const [first, second] = MODULI.map((modulus) => {
     const prefix = prefixHashes(ids, modulus);
     const shift = power(modulus);

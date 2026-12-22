@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { reviewFile } from './review.js';
 import { checkBranch, checkUncommitted } from './changes.js';
+import { findAddedDuplicates, findDuplicates } from './duplicates.js';
 import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
 
 const USAGE = `Usage:
@@ -12,6 +13,10 @@ const USAGE = `Usage:
   codehealth --hotspots [dir]     unhealthy files that change often: what to refactor first
     --since <date>                history to count (default "${DEFAULT_SINCE}")
     --limit <n>                   files to list (default ${DEFAULT_LIMIT})
+  codehealth --duplicates [dir]   code that also exists in another file (tests left out)
+    --changed                     only code you added since the last commit
+    --branch <base>               only code added on this branch
+    --limit <n>                   blocks to list (default ${DEFAULT_LIMIT})
   codehealth --json ...           print JSON instead
 
 Settings: an optional .codehealth.json at the repo root, for example
@@ -20,7 +25,7 @@ Settings: an optional .codehealth.json at the repo root, for example
     "ignore": ["public/js/texts.js", "legacy/", "**/*.stories.tsx"],
     "hotspots": { "excludeTests": true }
   }
-ignore applies to --changed, --branch and --hotspots; a file you name yourself is always reviewed.`;
+ignore applies to --changed, --branch, --hotspots and --duplicates; a file you name yourself is always reviewed.`;
 
 const HELP_FLAGS = ['--help', '-h'];
 
@@ -68,11 +73,37 @@ const reviewHotspots = async (args, asJson) => {
   return { text: asJson ? JSON.stringify(report, null, 2) : hotspotLines(report).join('\n'), failed: false };
 };
 
+const duplicateLines = ({ repo, metadata, duplicates, errors }) => {
+  const at = (place) => `${path.join(repo, place.name)}:${place.line}`;
+  return [
+    `Duplicates: ${metadata.total} (${metadata['checked-file-count']} files checked against ${metadata['compared-file-count']})`,
+    ...duplicates.flatMap((d) => [
+      `${at(d)}: lines ${d.line}-${d.endLine} also in ${d.copies.length} other file${d.copies.length > 1 ? 's' : ''} (${d.tokens} tokens)`,
+      ...d.copies.map((copy) => `${at(copy)}:   copy, lines ${copy.line}-${copy.endLine}`),
+    ]),
+    ...errors.map((e) => `${path.join(repo, e.name)}:1: error: ${e.error}`),
+  ];
+};
+
+const reviewDuplicates = async (args, asJson) => {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { changed: { type: 'boolean' }, branch: { type: 'string' }, limit: { type: 'string', default: String(DEFAULT_LIMIT) } },
+  });
+  const directory = path.resolve(positionals[0] ?? '.');
+  const limit = Number(values.limit);
+  const onlyAdded = values.changed || values.branch !== undefined;
+  const report = onlyAdded ? findAddedDuplicates(directory, { base: values.branch, limit }) : findDuplicates(directory, { limit });
+  return { text: asJson ? JSON.stringify(report, null, 2) : duplicateLines(report).join('\n'), failed: false };
+};
+
 const main = async (argv) => {
   const asJson = argv.includes('--json');
   const args = argv.filter((a) => a !== '--json');
   if (HELP_FLAGS.includes(args[0] ?? '--help')) return { text: USAGE, failed: args.length === 0 };
   if (args[0] === '--changed' || args[0] === '--branch') return reviewChanges(args, asJson);
+  if (args[0] === '--duplicates') return reviewDuplicates(args.slice(1), asJson);
   if (args[0] === '--hotspots') return reviewHotspots(args.slice(1), asJson);
   return { text: await reviewFiles(args, asJson), failed: false };
 };
