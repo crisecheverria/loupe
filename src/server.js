@@ -5,6 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { reviewFile } from './review.js';
 import { checkBranch, checkUncommitted } from './changes.js';
+import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
 import { THRESHOLDS } from './smells.js';
 
 const SCALE = 'Scores run from 10.0 (optimal) to 1.0. 9.0-9.9 is green, 4.0-8.9 yellow (technical debt), below 4.0 red.';
@@ -64,6 +65,19 @@ server.registerTool(
     inputSchema: { ...repoInput, base_ref: z.string().default('main').describe('Branch or ref to compare against (default main).') },
   },
   run(async ({ git_repository_path, base_ref }) => json(await checkBranch(absolute(git_repository_path), base_ref))),
+);
+
+server.registerTool(
+  'code_health_hotspots',
+  {
+    description: `Rank the JS/TS files most worth refactoring: hotspot = (10 - Code Health) x commits in the period, so files that are both unhealthy and changed often come first. ${OFFLINE}`,
+    inputSchema: {
+      directory: z.string().describe('Absolute path to a git repository, or a folder inside it to look only there.'),
+      since: z.string().default(DEFAULT_SINCE).describe(`How far back to count commits, as git accepts it (default "${DEFAULT_SINCE}").`),
+      limit: z.number().int().min(1).default(DEFAULT_LIMIT).describe(`How many files to list (default ${DEFAULT_LIMIT}).`),
+    },
+  },
+  run(async ({ directory, since, limit }) => json(await findHotspots(absolute(directory), { since, limit }))),
 );
 
 server.registerTool(

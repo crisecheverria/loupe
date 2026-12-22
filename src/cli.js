@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { reviewFile } from './review.js';
 import { checkBranch, checkUncommitted } from './changes.js';
+import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
 
 const USAGE = `Usage:
   codehealth <file>...            review files (quickfix format: file:line: message)
   codehealth --changed [repo]     uncommitted changes vs HEAD
   codehealth --branch [base]      this branch vs base (default main)
+  codehealth --hotspots [dir]     unhealthy files that change often: what to refactor first
+    --since <date>                history to count (default "${DEFAULT_SINCE}")
+    --limit <n>                   files to list (default ${DEFAULT_LIMIT})
   codehealth --json ...           print JSON instead`;
 
 const HELP_FLAGS = ['--help', '-h'];
@@ -39,14 +44,36 @@ const reviewChanges = async (args, asJson) => {
   return { text: asJson ? JSON.stringify(report, null, 2) : changeLines(repo, report).join('\n'), failed: report.quality_gates === 'failed' };
 };
 
+const hotspotLines = ({ repo, since, metadata, hotspots, errors }) => [
+  `Hotspots since ${since} (${metadata['changed-file-count']} changed files, ${metadata['analyzed-file-count']} analyzed)`,
+  ...hotspots.map((h) => `${path.join(repo, h.name)}:1: hotspot ${h.hotspot} (Code Health ${h.score}, ${h.commits} commits)`),
+  ...errors.map((e) => `${path.join(repo, e.name)}:1: error: ${e.error}`),
+];
+
+const reviewHotspots = async (args, asJson) => {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { since: { type: 'string', default: DEFAULT_SINCE }, limit: { type: 'string', default: String(DEFAULT_LIMIT) } },
+  });
+  const report = await findHotspots(path.resolve(positionals[0] ?? '.'), { since: values.since, limit: Number(values.limit) });
+  return { text: asJson ? JSON.stringify(report, null, 2) : hotspotLines(report).join('\n'), failed: false };
+};
+
 const main = async (argv) => {
   const asJson = argv.includes('--json');
   const args = argv.filter((a) => a !== '--json');
   if (HELP_FLAGS.includes(args[0] ?? '--help')) return { text: USAGE, failed: args.length === 0 };
   if (args[0] === '--changed' || args[0] === '--branch') return reviewChanges(args, asJson);
+  if (args[0] === '--hotspots') return reviewHotspots(args.slice(1), asJson);
   return { text: await reviewFiles(args, asJson), failed: false };
 };
 
-const { text, failed } = await main(process.argv.slice(2));
-console.log(text);
-process.exitCode = failed ? 1 : 0;
+try {
+  const { text, failed } = await main(process.argv.slice(2));
+  console.log(text);
+  process.exitCode = failed ? 1 : 0;
+} catch (error) {
+  console.error(`codehealth: ${error.message}`);
+  process.exitCode = 2;
+}

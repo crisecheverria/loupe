@@ -1,13 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { isSupported } from './analyze.js';
+import { git, isAnalyzable, repoRoot } from './git.js';
 import { reviewSource } from './review.js';
 
 const NEW_FILE_MIN_SCORE = 9;
-
-const git = (repo, args) =>
-  execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
 
 const tryGit = (repo, args) => {
   try {
@@ -23,9 +19,7 @@ const untrackedFiles = (repo) => lines(git(repo, ['ls-files', '--others', '--exc
 
 const changedSince = (repo, ref) => lines(git(repo, ['diff', '--name-only', '--diff-filter=d', ref]));
 
-const GENERATED = /(^|\/)(node_modules|__generated__|generated|dist|build)\/|\.generated\.|\.min\.js$/;
-
-const uniqueSupported = (files) => [...new Set(files)].filter((file) => isSupported(file) && !GENERATED.test(file));
+const uniqueSupported = (files) => [...new Set(files)].filter(isAnalyzable);
 
 const baseKey = (finding) => `${finding.category}|${finding.function ?? ''}`;
 
@@ -78,8 +72,6 @@ const summarize = async (repo, ref, files) => {
     results,
   };
 };
-
-const repoRoot = (repo) => git(repo, ['rev-parse', '--show-toplevel']).trim();
 
 export const checkUncommitted = async (repoPath) => {
   const repo = repoRoot(repoPath);
