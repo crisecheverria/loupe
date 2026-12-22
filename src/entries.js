@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { matchesPattern } from './config.js';
 import { git } from './git.js';
+import { languageOf } from './languages.js';
 
 const CONFIG_LIKE = /(^|\/)(\.[^/]+|[^/]+\.config|[^/]+\.setup|codegen)\.[cm]?[jt]s$|(^|\/)(scripts|bin|public)\//;
 const EXTENSION = /\.[cm]?[jt]sx?$/;
@@ -26,15 +27,20 @@ const indexSuffixes = (files) => {
   return index;
 };
 
+const SETTINGS = /package\.json$|\.html$|\.ya?ml$|Jenkinsfile$|(^|\/)\.?[\w.-]*(config|rc|manifest|project)[\w.-]*\.json$/;
+
+const quoted = (text) => [...text.matchAll(QUOTED)].map((m) => m[1]);
+
+// Settings can name a file in plain words, as in "node src/main.js". Code in another
+// language names it in a string, such as Rust's include_str!("js/click.js").
 const mentionsInText = (repo) => {
-  const names = git(repo, ['ls-files', '-z', '--', 'package.json', '*/package.json', '*.html', '*.json', '*.yml', '*.yaml', 'Jenkinsfile', ':!*package-lock.json']).split('\0');
-  return names
-    .filter((name) => name && existsSync(path.join(repo, name)))
-    .filter((name) => /package\.json$|\.html$|\.ya?ml$|Jenkinsfile$|(^|\/)\.?[\w.-]*(config|rc|manifest|project)[\w.-]*\.json$/.test(name))
-    .flatMap((name) => {
-      const text = readFileSync(path.join(repo, name), 'utf8');
-      return [...(text.match(WORD) ?? []), ...[...text.matchAll(QUOTED)].map((m) => m[1])];
-    });
+  const names = git(repo, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ':!*package-lock.json']).split('\0');
+  const read = (name) => readFileSync(path.join(repo, name), 'utf8');
+  const existing = [...new Set(names)].filter((name) => name && existsSync(path.join(repo, name)));
+  return [
+    ...existing.filter((name) => SETTINGS.test(name)).map(read).flatMap((text) => [...(text.match(WORD) ?? []), ...quoted(text)]),
+    ...existing.filter((name) => languageOf(name)).map(read).flatMap(quoted),
+  ];
 };
 
 // Files started by something other than an import: configs, scripts, entries named in the

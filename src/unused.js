@@ -1,12 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { loadConfig } from './config.js';
+import { createAliasResolver } from './aliases.js';
+import { isScript, isSupported } from './analyze.js';
+import { loadConfig, matchesPattern } from './config.js';
+import { countMentions, orphanRustFiles, readDefinitions } from './definitions.js';
 import { findEntries } from './entries.js';
 import { git, isTestFile, repoRoot } from './git.js';
 import { createResolver, importsOf } from './imports.js';
 import { readNames } from './module-names.js';
 import { readPackages } from './packages.js';
-import { linesAdded, linesInFolder, repoFiles, sourceFiles } from './repo-files.js';
+import { allFiles, linesAdded, linesInFolder, repoFiles, selectFiles } from './repo-files.js';
 import { parseFile } from './tokens.js';
 
 const TEST_SUPPORT = /(^|\/)(mocks?|fixtures)\/|mocks?\.[jt]sx?$|test[-_]?utils?/i;
@@ -105,29 +108,58 @@ const unusedDependencies = (repo, packages) =>
 
 const publicFiles = (packages, resolve) => packages.filter((pkg) => pkg.isPublic).map((pkg) => resolve('', pkg.name)?.file).filter(Boolean);
 
-const check = (repo, linesToCheck) => {
-  const config = loadConfig(repo);
-  const files = sourceFiles(repo);
+const checkScripts = (repo, config, allNames) => {
+  const files = allNames.filter(isScript);
   const packages = readPackages(repo);
-  const resolve = createResolver(files, packages);
+  const resolve = createResolver(files, packages, createAliasResolver(repo));
   const { modules, errors } = readModules(repo, files, resolve);
-  const isTest = (name) => isTestFile(name);
-  const strings = [...modules].filter(([name]) => !isTest(name)).flatMap(([, module]) => {
+  const strings = [...modules].filter(([name]) => !isTestFile(name)).flatMap(([, module]) => {
     const imported = new Set(module.targets.map((t) => t.specifier));
     return module.strings.filter((text) => !imported.has(text));
   });
-  const entries = new Set([...findEntries(repo, files.filter((name) => !isTest(name)), strings, config.unused.entries), ...publicFiles(packages, resolve)]);
-  modules.forEach((module, name) => module.hasGraphql && !isTest(name) && entries.add(name));
+  const entries = new Set([...findEntries(repo, files.filter((name) => !isTestFile(name)), strings, config.unused.entries), ...publicFiles(packages, resolve)]);
+  modules.forEach((module, name) => module.hasGraphql && !isTestFile(name) && entries.add(name));
   const live = reachableFrom(entries, modules);
-  const tested = reachableFrom(files.filter(isTest), modules);
-  const reported = repoFiles(repo, config).filter((name) => modules.has(name));
+  const tested = reachableFrom(files.filter(isTestFile), modules);
+  const reported = repoFiles(repo, config, files).filter((name) => modules.has(name));
   const exportsToCheck = reported.filter((name) => live.has(name) && !entries.has(name));
+  const findings = [...unusedFiles(reported, live, tested), ...unusedExports(exportsToCheck, modules, usedNames(modules)), ...unusedDependencies(repo, packages)];
+  return { findings, errors, entries: entries.size };
+};
+
+const isEntry = (name, config) => config.unused.entries.some((pattern) => matchesPattern(name, pattern));
+
+// Names in the other languages count as used when they appear anywhere else in the repo.
+const checkOthers = async (repo, config, { names, allNames }) => {
+  const errors = [];
+  const definitions = [];
+  for (const name of names.filter((file) => !isEntry(file, config))) {
+    try {
+      definitions.push(...(await readDefinitions(repo, name)));
+    } catch (error) {
+      errors.push({ name, error: error.message });
+    }
+  }
+  const mentions = countMentions(repo, allNames, new Set(definitions.map((d) => d.name)));
+  const orphans = new Set(names.some((name) => name.endsWith('.rs')) ? orphanRustFiles(repo, allNames, allNames) : []);
   const findings = [
-    ...unusedFiles(reported, live, tested),
-    ...unusedExports(exportsToCheck, modules, usedNames(modules)),
-    ...unusedDependencies(repo, packages),
-  ].filter((f) => linesToCheck(f.name)?.has(f.line));
-  return { repo, metadata: { 'file-count': files.length, 'entry-count': entries.size, total: findings.length }, findings, errors };
+    ...names.filter((name) => orphans.has(name) && !isEntry(name, config)).map((name) => finding('Unused file', name, 1, 'no `mod` declares this file, so it is never compiled')),
+    ...definitions.filter((d) => mentions.get(d.name) <= 1).map((d) => finding('Unused definition', d.file, d.line, `${d.name} is not mentioned anywhere else`)),
+  ];
+  return { findings, errors };
+};
+
+const NOTHING = { findings: [], errors: [], entries: 0 };
+
+const check = async (repo, linesToCheck) => {
+  const config = loadConfig(repo);
+  const allNames = allFiles(repo);
+  const { targets } = selectFiles(repo, config, linesToCheck);
+  const checksScripts = allNames.some((name) => (isScript(name) || name.endsWith('package.json')) && linesToCheck(name));
+  const scripts = checksScripts ? checkScripts(repo, config, allNames) : NOTHING;
+  const others = await checkOthers(repo, config, { names: [...targets.keys()].filter((name) => !isScript(name)), allNames });
+  const findings = [...scripts.findings, ...others.findings].filter((f) => linesToCheck(f.name)?.has(f.line));
+  return { repo, metadata: { 'file-count': allNames.filter(isSupported).length, 'entry-count': scripts.entries, total: findings.length }, findings, errors: [...scripts.errors, ...others.errors] };
 };
 
 export const findUnused = (directory) => check(repoRoot(directory), linesInFolder(directory));

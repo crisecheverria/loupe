@@ -50,7 +50,10 @@ export const parseTree = async (text, wasm) => {
 
 const isComment = (node) => node.type.includes('comment');
 
+// A string is one token, as in JavaScript, not quotes and content apart.
+const STRING = /^(string|string_literal|raw_string_literal|interpreted_string_literal|char_literal)$/;
+
 export const leaves = (node) => {
   if (isComment(node)) return [];
-  return node.children.length === 0 ? [node] : node.children.flatMap(leaves);
+  return node.children.length === 0 || STRING.test(node.type) ? [node] : node.children.flatMap(leaves);
 };

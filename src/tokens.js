@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseForESLint } from '@typescript-eslint/parser';
+import { languageOf } from './languages.js';
+import { leaves, parseTree } from './syntax-tree.js';
 
 const isImport = (node) => node.type === 'ImportDeclaration' || (node.type.startsWith('Export') && Boolean(node.source));
 
@@ -23,7 +25,7 @@ export const parseFile = (absolutePath) =>
   }).ast;
 
 // Imports look alike everywhere, so each one becomes a single token that matches nothing.
-export const readTokens = (absolutePath, interner) => {
+const readScriptTokens = (absolutePath, interner) => {
   const ast = parseFile(absolutePath);
   const imports = ast.body.filter(isImport);
   let current = 0;
@@ -36,4 +38,25 @@ export const readTokens = (absolutePath, interner) => {
     tokens.push({ id: inImport ? interner.unique() : interner.idOf(token.value), line: token.loc.start.line, endLine: token.loc.end.line });
   }
   return tokens;
+};
+
+const isTestModule = (node, text) => {
+  if (node.type !== 'mod_item') return false;
+  const before = node.parent.children[node.parent.children.indexOf(node) - 1];
+  return before?.type === 'attribute_item' && /cfg\(.*\btest\b/.test(text.slice(before.start, before.end));
+};
+
+// The same for the other languages; a Rust file's own test module is left out like test files are.
+const treeTokens = (node, { text, language, interner }) => {
+  if (language.imports?.includes(node.type) || isTestModule(node, text)) return [{ id: interner.unique(), line: node.line, endLine: node.line }];
+  const isSplit = node.children.length > 0 && leaves(node)[0] !== node;
+  if (isSplit) return node.children.flatMap((child) => treeTokens(child, { text, language, interner }));
+  return leaves(node).map((leaf) => ({ id: interner.idOf(text.slice(leaf.start, leaf.end)), line: leaf.line, endLine: leaf.endLine }));
+};
+
+export const readTokens = async (absolutePath, interner) => {
+  const language = languageOf(absolutePath);
+  if (!language) return readScriptTokens(absolutePath, interner);
+  const text = readFileSync(absolutePath, 'utf8');
+  return treeTokens(await parseTree(text, language.wasm), { text, language, interner });
 };

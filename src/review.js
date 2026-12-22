@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { analyzeSource, isSupported } from './analyze.js';
 import { configForFile } from './config.js';
-import { detectSmells, scoreOf } from './smells.js';
+import { detectSmells, penaltyOf, scoreOf } from './smells.js';
 
 export const reviewSource = async (text, filePath) => {
   if (!isSupported(filePath)) return { path: filePath, error: 'Unsupported file type: only JavaScript, TypeScript, Rust, Python, Go, Java and Lua files are analyzed.' };
   const analysis = await analyzeSource(text, filePath);
   if (analysis.error) return { path: filePath, error: analysis.error };
   const review = detectSmells(analysis, filePath, configForFile(filePath).limits);
-  return { path: filePath, score: scoreOf(review), review };
+  return { path: filePath, score: scoreOf(review), penalty: penaltyOf(review), review };
 };
 
 export const reviewFile = async (filePath) => reviewSource(await readFile(filePath, 'utf8'), filePath);

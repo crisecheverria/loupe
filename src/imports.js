@@ -50,7 +50,7 @@ const splitSpecifier = (specifier) => {
 
 // Finds the repo file and workspace package an import points to; null for npm packages
 // and for files that aren't checked, such as styles, images and generated code.
-export const createResolver = (files, packages) => {
+export const createResolver = (files, packages, aliasTargets = () => []) => {
   const known = new Set(files);
   const byName = new Map(packages.map((pkg) => [pkg.name, pkg]));
   const firstKnown = (bases) => bases.flatMap(candidates).find((name) => known.has(name)) ?? null;
@@ -61,6 +61,8 @@ export const createResolver = (files, packages) => {
     }
     const { name, subpath } = splitSpecifier(specifier);
     const via = byName.get(name);
-    return via ? { file: firstKnown(packageBases(via, subpath)), via } : null;
+    if (via) return { file: firstKnown(packageBases(via, subpath)), via };
+    const file = firstKnown(aliasTargets(from, specifier));
+    return file && { file, via: null };
   };
 };

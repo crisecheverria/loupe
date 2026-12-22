@@ -2,18 +2,18 @@ import path from 'node:path';
 import { loadConfig } from './config.js';
 import { MIN_CLONE_TOKENS, windowHashes } from './duplication.js';
 import { repoRoot } from './git.js';
-import { linesAdded, linesInFolder, repoFiles } from './repo-files.js';
+import { linesAdded, linesInFolder, selectFiles } from './repo-files.js';
 import { createInterner, readTokens } from './tokens.js';
 
 export const DEFAULT_LIMIT = 20;
 
-const loadFiles = (repo, names) => {
+const loadFiles = async (repo, names) => {
   const interner = createInterner();
   const files = [];
   const errors = [];
   for (const name of names) {
     try {
-      const tokens = readTokens(path.join(repo, name), interner);
+      const tokens = await readTokens(path.join(repo, name), interner);
       files.push({ name, tokens, hashes: windowHashes(tokens.map((t) => t.id)), covered: new Uint8Array(tokens.length) });
     } catch (error) {
       errors.push({ name, error: error.message });
@@ -95,12 +95,11 @@ const tokenRanges = (tokens, lines) => {
   return starts.map((start, k) => [start, ends[k]]);
 };
 
-const report = (repo, limit, linesToCheck) => {
+const report = async (repo, limit, linesToCheck) => {
   if (!Number.isInteger(limit) || limit < 1) throw new Error('limit must be a whole number of 1 or more');
-  const names = repoFiles(repo, loadConfig(repo));
-  const targets = new Map(names.map((name) => [name, linesToCheck(name)]).filter(([, lines]) => lines !== null));
+  const { names, targets } = selectFiles(repo, loadConfig(repo), linesToCheck);
   if (targets.size === 0) return { repo, metadata: { 'checked-file-count': 0, 'compared-file-count': names.length, total: 0 }, duplicates: [], errors: [] };
-  const { files, errors } = loadFiles(repo, names);
+  const { files, errors } = await loadFiles(repo, names);
   const places = indexRepeats(files);
   const matches = files
     .filter((file) => targets.has(file.name))

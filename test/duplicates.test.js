@@ -33,61 +33,61 @@ beforeEach(() => {
 
 afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
-test('reports a block once, with every other file that has it', () => {
+test('reports a block once, with every other file that has it', async () => {
   write('src/a.js', block('prices'));
   write('src/b.js', unrelated(3) + unrelated(4) + block('prices'));
-  assert.deepEqual(summary(findDuplicates(repo)), [['src/a.js', 1, 6, 'src/b.js:3-8', 'src/prices.js:2-7']]);
+  assert.deepEqual(summary(await findDuplicates(repo)), [['src/a.js', 1, 6, 'src/b.js:3-8', 'src/prices.js:2-7']]);
 });
 
-test('finds added code that already exists, in new and edited files', () => {
-  assert.deepEqual(summary(findAddedDuplicates(repo)), []);
+test('finds added code that already exists, in new and edited files', async () => {
+  assert.deepEqual(summary(await findAddedDuplicates(repo)), []);
   write('src/new é.js', block('prices'));
-  assert.deepEqual(summary(findAddedDuplicates(repo)), [['src/new é.js', 1, 6, 'src/prices.js:2-7']]);
+  assert.deepEqual(summary(await findAddedDuplicates(repo)), [['src/new é.js', 1, 6, 'src/prices.js:2-7']]);
   rmSync(path.join(repo, 'src/new é.js'));
   write('src/other.js', unrelated(2) + block('prices'));
-  assert.deepEqual(summary(findAddedDuplicates(repo)), [['src/other.js', 2, 7, 'src/prices.js:2-7']]);
+  assert.deepEqual(summary(await findAddedDuplicates(repo)), [['src/other.js', 2, 7, 'src/prices.js:2-7']]);
 });
 
-test('duplicates that were already there are not blamed on a change', () => {
+test('duplicates that were already there are not blamed on a change', async () => {
   write('src/other.js', unrelated(2) + block('prices'));
   commit();
   write('src/other.js', unrelated(5) + block('prices'));
-  assert.deepEqual(summary(findAddedDuplicates(repo)), []);
-  assert.equal(findDuplicates(repo).metadata.total, 1);
+  assert.deepEqual(summary(await findAddedDuplicates(repo)), []);
+  assert.equal((await findDuplicates(repo)).metadata.total, 1);
 });
 
-test('moving a file is not a duplicate', () => {
+test('moving a file is not a duplicate', async () => {
   git('mv', 'src/prices.js', 'src/moved.js');
-  assert.deepEqual(summary(findAddedDuplicates(repo)), []);
+  assert.deepEqual(summary(await findAddedDuplicates(repo)), []);
 });
 
-test('checks a whole branch against its base', () => {
+test('checks a whole branch against its base', async () => {
   git('switch', '-qc', 'feature');
   write('src/copy.js', block('prices'));
   commit();
-  assert.deepEqual(summary(findAddedDuplicates(repo)), []);
-  assert.deepEqual(summary(findAddedDuplicates(repo, { base: 'main' })), [['src/copy.js', 1, 6, 'src/prices.js:2-7']]);
+  assert.deepEqual(summary(await findAddedDuplicates(repo)), []);
+  assert.deepEqual(summary(await findAddedDuplicates(repo, { base: 'main' })), [['src/copy.js', 1, 6, 'src/prices.js:2-7']]);
 });
 
-test('leaves out tests, ignored files and imports', () => {
+test('leaves out tests, ignored files and imports', async () => {
   const imports = Array.from({ length: 20 }, (_, i) => `import { a${i}, b${i} } from './m${i}.js';`).join('\n');
   write('src/__tests__/prices.test.js', block('prices'));
   write('legacy/prices.js', block('prices'));
   write('src/x.js', `${imports}\n${unrelated(6)}`);
   write('src/y.js', `${imports}\n${unrelated(7)}`);
   write('.codehealth.json', '{ "ignore": ["legacy/"] }');
-  assert.deepEqual(summary(findDuplicates(repo)), []);
+  assert.deepEqual(summary(await findDuplicates(repo)), []);
 });
 
-test('a folder is checked against the whole repo, and a broken file is reported', () => {
+test('a folder is checked against the whole repo, and a broken file is reported', async () => {
   write('lib/a.js', block('prices'));
   write('lib/broken.js', 'const = ;');
-  const report = findDuplicates(path.join(repo, 'lib'));
+  const report = await findDuplicates(path.join(repo, 'lib'));
   assert.deepEqual(summary(report), [['lib/a.js', 1, 6, 'src/prices.js:2-7']]);
   assert.deepEqual(report.errors.map((e) => e.name), ['lib/broken.js']);
 });
 
-test('added code that looks like a diff header does not confuse the line numbers', () => {
+test('added code that looks like a diff header does not confuse the line numbers', async () => {
   write('src/other.js', `${unrelated(2)}let x = 1;\n++ x;\n${block('prices')}`);
-  assert.deepEqual(summary(findAddedDuplicates(repo)), [['src/other.js', 4, 9, 'src/prices.js:2-7']]);
+  assert.deepEqual(summary(await findAddedDuplicates(repo)), [['src/other.js', 4, 9, 'src/prices.js:2-7']]);
 });

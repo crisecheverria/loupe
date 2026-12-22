@@ -88,7 +88,7 @@ server.registerTool(
 server.registerTool(
   'code_health_duplicates',
   {
-    description: `Find JS/TS code that also exists in another file of the repository (tests, imports and ignored files are left out). Use scope "changed" after writing code, to catch a helper that already exists. Informational: it does not affect scores. ${OFFLINE}`,
+    description: `Find ${LANGUAGES} code that also exists in another file of the repository (tests, imports and ignored files are left out). Use scope "changed" after writing code, to catch a helper that already exists. Informational: it does not affect scores. ${OFFLINE}`,
     inputSchema: {
       directory: z.string().describe('Absolute path to a git repository, or with scope "all" a folder inside it.'),
       scope: z.enum(['changed', 'branch', 'all']).default('changed').describe('changed: code added since HEAD. branch: code added since base_ref. all: everything in the directory.'),
@@ -98,8 +98,8 @@ server.registerTool(
   },
   run(async ({ directory, scope, base_ref, limit }) => {
     const target = absolute(directory);
-    if (scope === 'all') return json(findDuplicates(target, { limit }));
-    return json(findAddedDuplicates(target, { base: scope === 'branch' ? base_ref : undefined, limit }));
+    if (scope === 'all') return json(await findDuplicates(target, { limit }));
+    return json(await findAddedDuplicates(target, { base: scope === 'branch' ? base_ref : undefined, limit }));
   }),
 );
 
@@ -117,21 +117,21 @@ const registerScopedTool = (name, description, what, { checkAll, checkAdded }) =
     },
     run(async ({ directory, scope, base_ref }) => {
       const target = absolute(directory);
-      if (scope === 'all') return json(checkAll(target));
-      return json(checkAdded(target, { base: scope === 'branch' ? base_ref : undefined }));
+      if (scope === 'all') return json(await checkAll(target));
+      return json(await checkAdded(target, { base: scope === 'branch' ? base_ref : undefined }));
     }),
   );
 
 registerScopedTool(
   'code_health_architecture',
-  `Check JS/TS imports: circular imports, imports the repository forbids (architecture.forbidden in ${CONFIG_FILE}), and workspace packages used without being declared in package.json. Tests and ignored files are left out. Use scope "changed" after adding imports.`,
+  `Check ${LANGUAGES} imports: imports the repository forbids (architecture.forbidden in ${CONFIG_FILE}), circular imports (JS/TS, Python and Lua), and workspace packages used without being declared in package.json. Tests and ignored files are left out. Use scope "changed" after adding imports.`,
   'imports',
   { checkAll: checkArchitecture, checkAdded: checkAddedArchitecture },
 );
 
 registerScopedTool(
   'code_health_unused',
-  `Find JS/TS files, exports and package.json dependencies that nothing uses, and files only tests use. Entry points are found from configs, scripts and path strings; name others under unused.entries in ${CONFIG_FILE}. Check a finding before deleting it.`,
+  `Find code nothing uses. JS/TS: files, exports and package.json dependencies, and files only tests use. Rust, Python, Go, Java and Lua: definitions whose name appears nowhere else, and Rust files no mod statement declares. Entry points are found from configs, scripts and path strings; name others under unused.entries in ${CONFIG_FILE}. Check a finding before deleting it.`,
   'code',
   { checkAll: findUnused, checkAdded: findAddedUnused },
 );

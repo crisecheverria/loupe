@@ -2,11 +2,13 @@
 //   functions  outermost ones are measured; functions inside them count towards their parent
 //   branches   each adds a path (cyclomatic complexity); nesting: each adds a level of depth
 //   arms       cases of a switch or match: a path each, but no level; `fallback` ones are free
+//   imports    left out when looking for duplicates
 //   chained    `else if` written as its own node
 //   logical    operators that add a path; conditionOnly ones count only in a condition's size
 const LANGUAGES = [
   {
     extensions: ['.rs'],
+    imports: ['use_declaration'],
     wasm: 'tree-sitter-rust/tree-sitter-rust.wasm',
     functions: ['function_item'],
     closures: ['closure_expression'],
@@ -19,6 +21,7 @@ const LANGUAGES = [
   },
   {
     extensions: ['.py'],
+    imports: ['import_statement', 'import_from_statement', 'future_import_statement'],
     wasm: 'tree-sitter-python/tree-sitter-python.wasm',
     functions: ['function_definition'],
     closures: ['lambda'],
@@ -33,6 +36,7 @@ const LANGUAGES = [
   },
   {
     extensions: ['.go'],
+    imports: ['import_declaration', 'package_clause'],
     wasm: 'tree-sitter-go/tree-sitter-go.wasm',
     functions: ['function_declaration', 'method_declaration'],
     closures: ['func_literal'],
@@ -44,6 +48,7 @@ const LANGUAGES = [
   },
   {
     extensions: ['.java'],
+    imports: ['import_declaration', 'package_declaration'],
     wasm: 'tree-sitter-java/tree-sitter-java.wasm',
     functions: ['method_declaration', 'constructor_declaration', 'compact_constructor_declaration'],
     closures: ['lambda_expression'],
@@ -71,3 +76,6 @@ const LANGUAGES = [
 ];
 
 export const languageOf = (filePath) => LANGUAGES.find((language) => language.extensions.some((ext) => filePath.endsWith(ext)));
+
+// Files of one family can import and duplicate each other; JavaScript and TypeScript are one.
+export const familyOf = (filePath) => languageOf(filePath)?.extensions[0] ?? 'script';

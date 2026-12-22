@@ -1,24 +1,35 @@
 import path from 'node:path';
+import { createAliasResolver } from './aliases.js';
+import { isScript } from './analyze.js';
 import { loadConfig, matchesPattern } from './config.js';
 import { repoRoot } from './git.js';
 import { cycleGroups, shortestPath } from './graph.js';
 import { createResolver, readImports } from './imports.js';
 import { readPackages } from './packages.js';
-import { linesAdded, linesInFolder, repoFiles } from './repo-files.js';
+import { createImportReader } from './tree-imports.js';
+import { linesAdded, linesInFolder, selectFiles } from './repo-files.js';
 
-const readAllImports = (repo, files, resolve) => {
+const createScriptReader = (repo, files, packages) => {
+  const resolve = createResolver(files, packages, createAliasResolver(repo));
+  return (from) =>
+    readImports(path.join(repo, from)).flatMap((found) => {
+      const target = resolve(from, found.specifier);
+      return target ? [{ from, to: target.file, via: target.via, ...found }] : [];
+    });
+};
+
+const readAllImports = async (repo, files, packages) => {
+  const readScript = createScriptReader(repo, files.filter(isScript), packages);
+  const readOther = createImportReader(repo, files);
   const errors = [];
-  const edges = files.flatMap((from) => {
+  const edges = [];
+  for (const from of files) {
     try {
-      return readImports(path.join(repo, from)).flatMap((found) => {
-        const target = resolve(from, found.specifier);
-        return target ? [{ from, to: target.file, via: target.via, ...found }] : [];
-      });
+      edges.push(...(isScript(from) ? readScript(from) : await readOther(from)));
     } catch (error) {
       errors.push({ name: from, error: error.message });
-      return [];
     }
-  });
+  }
   return { edges, errors };
 };
 
@@ -29,8 +40,8 @@ const packageOf = (packages) => {
 
 const finding = (rule, edge, details) => ({ rule, name: edge.from, line: edge.line, details });
 
-// A package that resolves to no file of its own is still judged by its folder.
-const targetName = (edge) => edge.to ?? `${edge.via.dir}/`;
+// An import of a whole package or folder is judged by the folder.
+const targetName = (edge) => edge.to ?? `${edge.dir ?? edge.via.dir}/`;
 
 const forbiddenImports = (edges, rules) =>
   edges.flatMap((edge) =>
@@ -76,11 +87,11 @@ const isOnLines = (edge, lines) => {
   return false;
 };
 
-const check = (repo, linesToCheck, onlyAdded) => {
+const check = async (repo, linesToCheck, onlyAdded) => {
   const config = loadConfig(repo);
-  const files = repoFiles(repo, config);
+  const { names: files } = selectFiles(repo, config, linesToCheck);
   const packages = readPackages(repo);
-  const { edges, errors } = readAllImports(repo, files, createResolver(files, packages));
+  const { edges, errors } = await readAllImports(repo, files, packages);
   const isChecked = (edge) => isOnLines(edge, linesToCheck(edge.from));
   const checked = edges.filter(isChecked);
   const findings = [

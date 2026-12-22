@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { isSupported } from './analyze.js';
 
 const GENERATED = /(^|\/)(node_modules|__generated__|generated|dist|build)\/|\.generated\.|\.min\.js$/;
@@ -17,6 +19,12 @@ export const isTestFile = (file) => TEST_FILE.test(file);
 export const lines = (output) => output.split('\n').filter(Boolean);
 
 export const untrackedFiles = (repo) => lines(git(repo, ['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard']));
+
+// Tracked and new files with this name, in any folder.
+export const filesNamed = (repo, name) => {
+  const found = git(repo, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', name, `*/${name}`]).split('\0');
+  return [...new Set(found)].filter((file) => file && existsSync(path.join(repo, file)));
+};
 
 export const mergeBase = (repo, ref) => git(repo, ['merge-base', ref, 'HEAD']).trim();
 

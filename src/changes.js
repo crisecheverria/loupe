@@ -40,10 +40,11 @@ const compareFindings = (before, after) => {
   return [...introduced, ...worsened, ...fixed];
 };
 
-const verdictOf = (oldScore, newScore) => {
-  if (oldScore === null) return newScore >= NEW_FILE_MIN_SCORE ? 'new' : 'new-unhealthy';
-  if (newScore < oldScore - 0.005) return 'degraded';
-  if (newScore > oldScore + 0.005) return 'improved';
+// Compares penalties, not scores: two very unhealthy files can round to the same score.
+const verdictOf = (before, after) => {
+  if (!before) return after.score >= NEW_FILE_MIN_SCORE ? 'new' : 'new-unhealthy';
+  if (after.penalty > before.penalty + 0.005) return 'degraded';
+  if (after.penalty < before.penalty - 0.005) return 'improved';
   return 'stable';
 };
 
@@ -53,12 +54,14 @@ const compareFile = async (repo, ref, file) => {
   const after = await reviewSource(await readFile(absolute, 'utf8'), absolute);
   if (after.error) return { name: file, verdict: 'unknown', error: after.error };
   const before = oldText === null ? null : await reviewSource(oldText, absolute);
-  const oldScore = before && !before.error ? before.score : null;
+  const old = before?.error ? null : before;
   return {
     name: file,
-    verdict: verdictOf(oldScore, after.score),
-    'old-score': oldScore,
+    verdict: verdictOf(old, after),
+    'old-score': old?.score ?? null,
     'new-score': after.score,
+    'old-penalty': old?.penalty ?? null,
+    'new-penalty': after.penalty,
     findings: compareFindings(before?.review ?? [], after.review),
   };
 };

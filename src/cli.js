@@ -37,7 +37,8 @@ Settings: an optional .codehealth.json at the repo root, for example
   }
 ignore applies to --changed, --branch, --hotspots, --duplicates, --architecture and --unused; a file you name yourself is always reviewed.
 
-Languages: JS/TS, Rust, Python, Go, Java and Lua; --duplicates, --architecture and --unused are JS/TS only.`;
+Languages: JS/TS, Rust, Python, Go, Java and Lua. Circular imports are checked in JS/TS, Python and Lua,
+where load order matters; unused exports and dependencies in JS/TS, unused definitions in the others.`;
 
 const HELP_FLAGS = ['--help', '-h'];
 
@@ -106,7 +107,7 @@ const reviewDuplicates = async (args, asJson) => {
   const directory = path.resolve(positionals[0] ?? '.');
   const limit = Number(values.limit);
   const onlyAdded = values.changed || values.branch !== undefined;
-  const report = onlyAdded ? findAddedDuplicates(directory, { base: values.branch, limit }) : findDuplicates(directory, { limit });
+  const report = await (onlyAdded ? findAddedDuplicates(directory, { base: values.branch, limit }) : findDuplicates(directory, { limit }));
   return { text: asJson ? JSON.stringify(report, null, 2) : duplicateLines(report).join('\n'), failed: false };
 };
 
@@ -126,7 +127,7 @@ const reviewScope = ({ checkAll, checkAdded, toLines }) => async (args, asJson) 
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { changed: { type: 'boolean' }, branch: { type: 'string' } } });
   const directory = path.resolve(positionals[0] ?? '.');
   const onlyAdded = Boolean(values.changed) || values.branch !== undefined;
-  const report = onlyAdded ? checkAdded(directory, { base: values.branch }) : checkAll(directory);
+  const report = await (onlyAdded ? checkAdded(directory, { base: values.branch }) : checkAll(directory));
   return { text: asJson ? JSON.stringify(report, null, 2) : toLines(report).join('\n'), failed: onlyAdded && report.metadata.total > 0 };
 };
 

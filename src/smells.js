@@ -78,7 +78,16 @@ export const detectSmells = (analysis, filePath, limits = THRESHOLDS) => [
   ...fileFindings(analysis, limits),
 ].sort((a, b) => a.line - b.line);
 
+export const penaltyOf = (findings) => Math.round(findings.reduce((sum, f) => sum + f.penalty, 0) * 1000) / 1000;
+
+const RED = 4;
+const LOWEST = 1;
+
+// 10 minus the penalty down to 4. Below that the score nears 1 ever more slowly, so
+// improving a very unhealthy file still shows.
 export const scoreOf = (findings) => {
-  const penalty = findings.reduce((sum, f) => sum + f.penalty, 0);
-  return Math.round(Math.max(1, 10 - penalty) * 100) / 100;
+  const plain = 10 - penaltyOf(findings);
+  const range = RED - LOWEST;
+  const score = plain >= RED ? plain : LOWEST + range * Math.exp((plain - RED) / range);
+  return Math.round(score * 100) / 100;
 };
