@@ -1,4 +1,5 @@
 import { findClones } from './duplication.js';
+import { topLevelCode } from './top-level.js';
 import { leaves, parseTree, syntaxError } from './syntax-tree.js';
 
 const has = (list, value) => Boolean(list?.includes(value));
@@ -59,26 +60,45 @@ const add = (total, part) => ({
   complexity: total.complexity + part.complexity,
   cognitive: total.cognitive + part.cognitive,
   maxDepth: Math.max(total.maxDepth, part.maxDepth),
-  bumps: total.bumps + part.bumps,
+  bumps: Math.max(total.bumps, part.bumps),
+  nested: total.nested + part.nested,
+  firstLine: Math.min(total.firstLine, part.firstLine),
   conditionals: [...total.conditionals, ...part.conditionals],
 });
 
-const NOTHING = { complexity: 0, cognitive: 0, maxDepth: 0, bumps: 0, conditionals: [] };
+// nested: blocks side by side that hold another block. bumps: the most of them at any one level.
+const NOTHING = { complexity: 0, cognitive: 0, maxDepth: 0, bumps: 0, nested: 0, firstLine: Infinity, conditionals: [] };
+
+
+const measureAll = (nodes, context) => {
+  const total = nodes.map((node) => measure(node, context)).reduce(add, NOTHING);
+  return { ...total, bumps: Math.max(total.bumps, total.nested) };
+};
+
+const opensBlock = (node, language) => has(language.nesting, node.type) && !isElseIf(node);
+
+// What the node adds by itself, given the totals of the code inside it.
+const ownMetrics = (node, { text, language, depth, level }, inside) => {
+  const complexity = pathsAdded(node, text, language);
+  const nests = opensBlock(node, language);
+  return {
+    complexity,
+    cognitive: cognitiveCost(node, level, language),
+    maxDepth: nests ? depth + 1 : depth,
+    bumps: 0,
+    nested: nests && inside.maxDepth > depth + 1 ? 1 : 0,
+    firstLine: complexity > 0 ? node.line : Infinity,
+    conditionals: conditionals(node, language),
+  };
+};
 
 // depth counts nested blocks; level also counts closures, as cognitive complexity does.
-const measure = (node, { text, language, depth, level }) => {
-  const nests = has(language.nesting, node.type) && !isElseIf(node);
-  const inner = { text, language, depth: depth + (nests ? 1 : 0), level: level + (nests || isFunction(node, language) ? 1 : 0) };
-  const inside = node.children.map((child) => measure(child, inner)).reduce(add, NOTHING);
-  const maxDepth = Math.max(inside.maxDepth, inner.depth);
-  const isBump = nests && depth === 0 && maxDepth >= 2;
-  return add(inside, {
-    complexity: pathsAdded(node, text, language),
-    cognitive: cognitiveCost(node, level, language),
-    maxDepth,
-    bumps: isBump ? 1 : 0,
-    conditionals: conditionals(node, language),
-  });
+const measure = (node, context) => {
+  const { language, depth, level, outsideFunctions } = context;
+  if (outsideFunctions && has(language.functions, node.type)) return NOTHING;
+  const nests = opensBlock(node, language);
+  const inside = measureAll(node.children, { ...context, depth: depth + (nests ? 1 : 0), level: level + (nests || isFunction(node, language) ? 1 : 0) });
+  return add(nests ? { ...inside, nested: 0 } : inside, ownMetrics(node, context, inside));
 };
 
 const nameOf = (node, text) => {
@@ -96,7 +116,7 @@ const parameterCount = (node, text, language) => {
 };
 
 const functionReport = (node, text, language) => {
-  const metrics = node.children.map((child) => measure(child, { text, language, depth: 0, level: 0 })).reduce(add, NOTHING);
+  const { nested, firstLine, ...metrics } = measureAll(node.children, { text, language, depth: 0, level: 0 });
   return {
     name: nameOf(node, text),
     line: node.line,
@@ -108,6 +128,11 @@ const functionReport = (node, text, language) => {
     ...metrics,
     complexity: metrics.complexity + 1,
   };
+};
+
+const topLevelReport = (root, text, language) => {
+  const { nested, firstLine, ...metrics } = measureAll(root.children, { text, language, depth: 0, level: 0, outsideFunctions: true });
+  return topLevelCode({ ...metrics, complexity: metrics.complexity + 1 }, firstLine);
 };
 
 const outermostFunctions = (node, language) =>
@@ -125,6 +150,7 @@ export const analyzeTree = async (text, language) => {
   return {
     loc: codeLines(tokens),
     functions: outermostFunctions(root, language).map((node) => functionReport(node, text, language)),
+    topLevel: topLevelReport(root, text, language),
     clones: findClones(tokens.map((t) => ({ value: t.value, start: t.line, end: t.endLine }))),
   };
 };

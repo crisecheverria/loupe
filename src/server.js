@@ -46,7 +46,7 @@ server.registerTool(
 server.registerTool(
   'code_health_review',
   {
-    description: `Detailed Code Health review of one ${LANGUAGES} file: score plus code smells per function (Complex Method, Large Method, Brain Method, High Cognitive Complexity, Deep Nested Complexity, Bumpy Road, Complex Conditional, Excess Arguments, Code Duplication, Large File) with line numbers and the penalty each costs. ${SCALE} ${OFFLINE}`,
+    description: `Detailed Code Health review of one ${LANGUAGES} file: score plus code smells per function, and for the code outside functions (Complex Method, Large Method, Brain Method, High Cognitive Complexity, Deep Nested Complexity, Bumpy Road, Complex Conditional, Excess Arguments, Code Duplication, Large File) with line numbers and the penalty each costs. ${SCALE} ${OFFLINE}`,
     inputSchema: filePathInput,
   },
   run(async ({ file_path }) => {

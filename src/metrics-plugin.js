@@ -1,3 +1,5 @@
+import { topLevelCode } from './top-level.js';
+
 const FUNCTION_TYPES = ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'];
 const NESTING_TYPES = ['IfStatement', 'ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement', 'SwitchStatement', 'CatchClause'];
 const BRANCH_TYPES = ['IfStatement', 'ConditionalExpression', 'ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement', 'CatchClause'];
@@ -43,18 +45,18 @@ const isComplexityPoint = (node) =>
   (node.type === 'AssignmentExpression' && LOGICAL_ASSIGNMENTS.includes(node.operator)) ||
   (OPTIONAL_TYPES.includes(node.type) && node.optional === true);
 
-const newFrame = (node) => ({ node, complexity: 1, depth: 0, maxDepth: 0, bumps: 0, chunkMax: 0, conditionals: [] });
+// blocks holds, for the frame itself and each open block, how many blocks directly inside it
+// were seen (inner) and how many of those hold another one (nested). bumps is the most
+// nested ones side by side at any level.
+const newFrame = (node) => ({ node, complexity: 1, maxDepth: 0, bumps: 0, blocks: [{ inner: 0, nested: 0 }], firstLine: Infinity, conditionals: [] });
 
-const enterNesting = (frame) => {
-  const depth = frame.depth + 1;
-  const chunkMax = Math.max(frame.chunkMax, depth);
-  return { ...frame, depth, maxDepth: Math.max(frame.maxDepth, depth), chunkMax };
-};
+const enterNesting = (frame) => ({ ...frame, maxDepth: Math.max(frame.maxDepth, frame.blocks.length), blocks: [...frame.blocks, { inner: 0, nested: 0 }] });
 
 const exitNesting = (frame) => {
-  const depth = frame.depth - 1;
-  if (depth > 0) return { ...frame, depth };
-  return { ...frame, depth, bumps: frame.bumps + (frame.chunkMax >= 2 ? 1 : 0), chunkMax: 0 };
+  const closed = frame.blocks.at(-1);
+  const around = frame.blocks.at(-2);
+  const nested = around.nested + (closed.inner > 0 ? 1 : 0);
+  return { ...frame, bumps: Math.max(frame.bumps, nested), blocks: [...frame.blocks.slice(0, -2), { inner: around.inner + 1, nested }] };
 };
 
 const functionReport = (frame, sourceCode) => {
@@ -84,7 +86,7 @@ const addConditional = (frame, node) => {
 };
 
 const visitNode = (frame, node) => {
-  const counted = isComplexityPoint(node) ? { ...frame, complexity: frame.complexity + 1 } : frame;
+  const counted = isComplexityPoint(node) ? { ...frame, complexity: frame.complexity + 1, firstLine: Math.min(frame.firstLine, node.loc.start.line) } : frame;
   const withConditional = addConditional(counted, node);
   return changesNesting(node) ? enterNesting(withConditional) : withConditional;
 };
@@ -95,21 +97,25 @@ const enterFunction = (state, node) =>
   state.root ? { ...state, nestedFunctions: state.nestedFunctions + 1 } : { ...state, root: newFrame(node) };
 
 const leaveFunction = (state) =>
-  state.nestedFunctions > 0 ? { ...state, nestedFunctions: state.nestedFunctions - 1 } : { root: null, nestedFunctions: 0 };
+  state.nestedFunctions > 0 ? { ...state, nestedFunctions: state.nestedFunctions - 1 } : { ...state, root: null };
 
-const fileReport = (sourceCode) => {
+const fileReport = (sourceCode, topLevel) => {
   const tokens = sourceCode.ast.tokens;
-  return { kind: 'file', loc: codeLines(tokens), tokens: tokens.map((t) => ({ value: t.value, start: t.loc.start.line, end: t.loc.end.line })) };
+  return { kind: 'file', loc: codeLines(tokens), topLevel: topLevelCode({ ...topLevel, cognitive: 0 }, topLevel.firstLine), tokens: tokens.map((t) => ({ value: t.value, start: t.loc.start.line, end: t.loc.end.line })) };
 };
 
 const TRACKED_TYPES = [...new Set([...BRANCH_TYPES, ...NESTING_TYPES, ...OPTIONAL_TYPES, 'SwitchCase', 'LogicalExpression', 'AssignmentExpression'])];
 
 const createVisitors = (context) => {
-  const state = { current: { root: null, nestedFunctions: 0 } };
+  // root: the function being read, if any. topLevel: the code outside functions.
+  const state = { current: { root: null, nestedFunctions: 0, topLevel: newFrame(null) } };
   const update = (next) => Object.assign(state, { current: next });
   const report = (node, payload) => context.report({ node, messageId: 'metric', data: { json: JSON.stringify(payload) } });
   const isOutermost = () => state.current.nestedFunctions === 0;
-  const withRoot = (fn) => (node) => state.current.root && update({ ...state.current, root: fn(state.current.root, node) });
+  const inFrame = (fn) => (node) => {
+    const place = state.current.root ? 'root' : 'topLevel';
+    update({ ...state.current, [place]: fn(state.current[place], node) });
+  };
 
   const onFunctionExit = (node) => {
     if (isOutermost()) report(node, functionReport(state.current.root, context.sourceCode));
@@ -118,8 +124,8 @@ const createVisitors = (context) => {
 
   return Object.fromEntries([
     ...FUNCTION_TYPES.flatMap((type) => [[type, (node) => update(enterFunction(state.current, node))], [`${type}:exit`, onFunctionExit]]),
-    ...TRACKED_TYPES.flatMap((type) => [[type, withRoot(visitNode)], [`${type}:exit`, withRoot(leaveNode)]]),
-    ['Program:exit', (node) => report(node, fileReport(context.sourceCode))],
+    ...TRACKED_TYPES.flatMap((type) => [[type, inFrame(visitNode)], [`${type}:exit`, inFrame(leaveNode)]]),
+    ['Program:exit', (node) => report(node, fileReport(context.sourceCode, state.current.topLevel))],
   ]);
 };
 

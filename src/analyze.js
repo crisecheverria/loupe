@@ -67,7 +67,7 @@ const analyzeScript = async (text, filePath) => {
     .map(({ column, endColumn, kind, ...fn }) => ({ ...fn, cognitive: cognitive[fn.start] ?? 0 }))
     .sort((a, b) => a.start - b.start);
 
-  return { loc: file?.loc ?? 0, functions, clones: findClones(file?.tokens ?? []) };
+  return { loc: file?.loc ?? 0, functions, topLevel: file?.topLevel, clones: findClones(file?.tokens ?? []) };
 };
 
 export const isScript = (filePath) =>

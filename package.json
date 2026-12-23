@@ -9,7 +9,8 @@
     "codehealth-mcp": "src/server.js"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "study": "node scripts/compare-with-study.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

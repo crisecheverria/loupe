@@ -1,0 +1,20 @@
+{
+  "same order of files (1 is identical)": 0.776,
+  "below 9 for them, 9 or more for us": 0.279,
+  "predicts broken refactorings, ours (0.5 is chance)": 0.609,
+  "predicts broken refactorings, theirs": 0.583,
+  "got worse for them, also for us": 0.146,
+  "got better for them, also for us": 0.832,
+  "Bumpy Road Ahead: theirs we find": 0.696,
+  "Bumpy Road Ahead: ours they find": 0.999,
+  "Complex Method: theirs we find": 0.665,
+  "Complex Method: ours they find": 0.961,
+  "Deep, Nested Complexity: theirs we find": 0.981,
+  "Deep, Nested Complexity: ours they find": 0.998,
+  "Complex Conditional: theirs we find": 0.963,
+  "Complex Conditional: ours they find": 0.999,
+  "Excess Number of Function Arguments: theirs we find": 0.543,
+  "Excess Number of Function Arguments: ours they find": 0.769,
+  "Large Method: theirs we find": 0.898,
+  "Large Method: ours they find": 0.975
+}

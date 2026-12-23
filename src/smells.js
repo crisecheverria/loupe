@@ -71,12 +71,15 @@ const fileFindings = (analysis, limits) =>
     ? [finding('Large File', null, `${analysis.loc} lines of code (limit ${limits.fileLoc})`, cap(1.5, 0.5 + 0.001 * (analysis.loc - limits.fileLoc)))]
     : [];
 
-export const detectSmells = (analysis, filePath, limits = THRESHOLDS) => [
-  ...analysis.functions.flatMap((fn) => functionChecks.map((check) => check(fn, filePath, limits)).filter(Boolean)),
-  ...capTotal(conditionalFindings(analysis.functions, limits), MAX_CONDITIONAL_PENALTY),
-  ...capTotal(duplicationFindings(analysis.clones), MAX_DUPLICATION_PENALTY),
-  ...fileFindings(analysis, limits),
-].sort((a, b) => a.line - b.line);
+export const detectSmells = (analysis, filePath, limits = THRESHOLDS) => {
+  const units = [...analysis.functions, ...(analysis.topLevel ? [analysis.topLevel] : [])];
+  return [
+    ...units.flatMap((fn) => functionChecks.map((check) => check(fn, filePath, limits)).filter(Boolean)),
+    ...capTotal(conditionalFindings(units, limits), MAX_CONDITIONAL_PENALTY),
+    ...capTotal(duplicationFindings(analysis.clones), MAX_DUPLICATION_PENALTY),
+    ...fileFindings(analysis, limits),
+  ].sort((a, b) => a.line - b.line);
+};
 
 export const penaltyOf = (findings) => Math.round(findings.reduce((sum, f) => sum + f.penalty, 0) * 1000) / 1000;
 
