@@ -58,7 +58,7 @@ server.registerTool(
 server.registerTool(
   'pre_commit_code_health_safeguard',
   {
-    description: `Compare the Code Health of every modified, staged and untracked ${LANGUAGES} file against HEAD. quality_gates is "failed" when a file degraded or a new file scores below 9. ${OFFLINE}`,
+    description: `Compare the Code Health of every modified, staged and untracked ${LANGUAGES} file against HEAD. quality_gates is "failed" when a file degraded (a lower score or one more near-copy) or a new file scores below 9. ${OFFLINE}`,
     inputSchema: repoInput,
   },
   run(async ({ git_repository_path }) => json(await checkUncommitted(absolute(git_repository_path)))),

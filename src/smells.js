@@ -15,6 +15,7 @@ export const THRESHOLDS = {
 
 const MAX_CONDITIONAL_PENALTY = 0.5;
 const MAX_DUPLICATION_PENALTY = 1.5;
+export const NEAR_COPY = 'Near-Copy';
 const NEAR_COPY_PENALTY = 0.5;
 const MAX_NEAR_COPY_PENALTY = 1;
 // Loose code matters less than the same code in a function, but still counts.
@@ -77,7 +78,7 @@ const duplicationFindings = (clones) =>
 const nearCopyFindings = (nearCopies, filePath) =>
   nearCopies
     .filter((copy) => !copy.function.isTest && !isTestFile(filePath))
-    .map((copy) => finding('Near-Copy', copy.function, `${Math.floor(copy.similarity * 100)}% the same as ${copy.original.name} (line ${copy.original.line}), names and values aside`, NEAR_COPY_PENALTY));
+    .map((copy) => finding(NEAR_COPY, copy.function, `${Math.floor(copy.similarity * 100)}% the same as ${copy.original.name} (line ${copy.original.line}), names and values aside`, NEAR_COPY_PENALTY));
 
 const weighTopLevel = (found) => (found.function === TOP_LEVEL ? { ...found, penalty: Math.round(found.penalty * TOP_LEVEL_WEIGHT * 1000) / 1000 } : found);
 

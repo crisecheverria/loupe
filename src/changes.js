@@ -3,6 +3,7 @@ import path from 'node:path';
 import { isIgnored, loadConfig } from './config.js';
 import { git, isAnalyzable, mergeBase, names, repoRoot, untrackedFiles } from './git.js';
 import { reviewSource } from './review.js';
+import { NEAR_COPY } from './smells.js';
 
 const NEW_FILE_MIN_SCORE = 9;
 
@@ -40,10 +41,13 @@ const compareFindings = (before, after) => {
   return [...introduced, ...worsened, ...fixed];
 };
 
+const nearCopies = (result) => result.review.filter((f) => f.category === NEAR_COPY).length;
+
 // Compares penalties, not scores: two very unhealthy files can round to the same score.
 const verdictOf = (before, after) => {
   if (!before) return after.score >= NEW_FILE_MIN_SCORE ? 'new' : 'new-unhealthy';
-  if (after.penalty > before.penalty + 0.005) return 'degraded';
+  // A file loses only so much for near-copies, so one more may cost nothing: count them too.
+  if (after.penalty > before.penalty + 0.005 || nearCopies(after) > nearCopies(before)) return 'degraded';
   if (after.penalty < before.penalty - 0.005) return 'improved';
   return 'stable';
 };
