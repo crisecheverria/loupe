@@ -60,6 +60,15 @@ export const parseTree = async (text, wasm) => {
 
 export const isComment = (node) => node.type.includes('comment');
 
+// A Rust file's own tests: `#[cfg(test)] mod tests { ... }`.
+export const isTestModule = (node, text) => {
+  if (node.type !== 'mod_item') return false;
+  const before = node.parent.children[node.parent.children.indexOf(node) - 1];
+  return before?.type === 'attribute_item' && /cfg\(.*\btest\b/.test(text.slice(before.start, before.end));
+};
+
+export const isInTestModule = (node, text) => Boolean(node) && (isTestModule(node, text) || isInTestModule(node.parent, text));
+
 // The first place the parser had to skip or make up code, if any.
 export const syntaxError = (node) => {
   if (node.isError) return node;

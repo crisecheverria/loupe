@@ -61,6 +61,12 @@ const findRoot = (directory) => {
   return parent === directory ? null : findRoot(parent);
 };
 
+// Relative to the repository, so that a folder above it can't make a file look like a test.
+export const pathInRepo = (filePath) => {
+  const root = findRoot(path.dirname(path.resolve(filePath)));
+  return root ? path.relative(root, path.resolve(filePath)) : filePath;
+};
+
 export const configForFile = (filePath) => loadConfig(findRoot(path.dirname(path.resolve(filePath))));
 
 // A pattern is a glob from the repo root; naming a folder covers everything in it.

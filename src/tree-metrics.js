@@ -1,6 +1,7 @@
 import { findClones } from './duplication.js';
+import { findNearCopies } from './near-copies.js';
 import { topLevelCode } from './top-level.js';
-import { leaves, parseTree, syntaxError } from './syntax-tree.js';
+import { isInTestModule, leaves, parseTree, syntaxError } from './syntax-tree.js';
 
 const has = (list, value) => Boolean(list?.includes(value));
 
@@ -125,6 +126,7 @@ const functionReport = (node, text, language) => {
     end: node.end,
     loc: codeLines(leaves(node)),
     params: parameterCount(node, text, language),
+    isTest: isInTestModule(node, text),
     ...metrics,
     complexity: metrics.complexity + 1,
   };
@@ -142,15 +144,23 @@ const outermostFunctions = (node, language) =>
 const withoutGaps = (text, language) =>
   (language.gaps ?? []).reduce((code, gap) => code.replace(gap, (found) => (found.startsWith('&') ? found.replace(/\w/g, 'x') : ' '.repeat(found.length))), text);
 
+// What a token looks like with names and values ignored.
+const shapeOf = (leaf, value) => {
+  if (/identifier$/.test(leaf.type)) return 'name';
+  return /string|char|number|integer|float|int_literal/.test(leaf.type) ? 'value' : value;
+};
+
+const toToken = (leaf, text) => {
+  const value = text.slice(leaf.start, leaf.end);
+  return { value, shape: shapeOf(leaf, value), at: leaf.start, start: leaf.line, end: leaf.endLine };
+};
+
 export const analyzeTree = async (text, language) => {
   const root = await parseTree(withoutGaps(text, language), language.wasm);
   const broken = syntaxError(root);
   if (broken) return { error: `Parse error at line ${broken.line}` };
-  const tokens = leaves(root).map((leaf) => ({ value: text.slice(leaf.start, leaf.end), line: leaf.line, endLine: leaf.endLine }));
-  return {
-    loc: codeLines(tokens),
-    functions: outermostFunctions(root, language).map((node) => functionReport(node, text, language)),
-    topLevel: topLevelReport(root, text, language),
-    clones: findClones(tokens.map((t) => ({ value: t.value, start: t.line, end: t.endLine }))),
-  };
+  const tokens = leaves(root).map((leaf) => toToken(leaf, text));
+  const functions = outermostFunctions(root, language).map((node) => functionReport(node, text, language));
+  const clones = findClones(tokens);
+  return { loc: codeLines(leaves(root)), functions, topLevel: topLevelReport(root, text, language), clones, nearCopies: findNearCopies(functions, tokens, clones) };
 };

@@ -3,6 +3,7 @@ import tsParser from '@typescript-eslint/parser';
 import sonarjs from 'eslint-plugin-sonarjs';
 import { metricsPlugin } from './metrics-plugin.js';
 import { findClones } from './duplication.js';
+import { findNearCopies } from './near-copies.js';
 import { languageOf } from './languages.js';
 import { analyzeTree } from './tree-metrics.js';
 
@@ -67,7 +68,9 @@ const analyzeScript = async (text, filePath) => {
     .map(({ column, endColumn, kind, ...fn }) => ({ ...fn, cognitive: cognitive[fn.start] ?? 0 }))
     .sort((a, b) => a.start - b.start);
 
-  return { loc: file?.loc ?? 0, functions, topLevel: file?.topLevel, clones: findClones(file?.tokens ?? []) };
+  const tokens = file?.tokens ?? [];
+  const clones = findClones(tokens);
+  return { loc: file?.loc ?? 0, functions, topLevel: file?.topLevel, clones, nearCopies: findNearCopies(functions, tokens, clones) };
 };
 
 export const isScript = (filePath) =>

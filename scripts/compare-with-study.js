@@ -19,7 +19,8 @@ const withReviews = async (samples) => {
   return reviewed.filter((sample) => !sample.own.error);
 };
 
-// CodeScene reports nothing for code outside functions, so it can't confirm those findings.
+// CodeScene lists no findings for code outside functions, though its score counts that code,
+// so ours can't be confirmed one by one.
 const smellAgreement = (samples, category) => {
   const keys = (smells) => new Set(smells.filter((s) => s.category === category && s.function !== TOP_LEVEL).map((s) => s.function));
   const pairs = samples.map((sample) => ({ theirs: keys(sample.smells), ours: keys(sample.own.review) }));
@@ -40,7 +41,6 @@ const scoreAgreement = (samples) => {
 };
 
 // Of the working refactorings that changed CodeScene's score, how many changed ours the same way.
-// Moving loose code into functions is worse for CodeScene, which only then sees it, and better for us.
 const changeAgreement = async (samples) => {
   const working = await withReviews(samples.filter((s) => s.passed && s.refactoredScore));
   const changes = await Promise.all(working.map(async (s) => ({ theirs: s.refactoredScore - s.score, after: await reviewSource(s.refactored, PATH), before: s.own })));

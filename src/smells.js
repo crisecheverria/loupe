@@ -1,3 +1,6 @@
+import { isTestFile } from './git.js';
+import { TOP_LEVEL } from './top-level.js';
+
 export const THRESHOLDS = {
   complexity: 10,
   functionLoc: 70,
@@ -12,6 +15,10 @@ export const THRESHOLDS = {
 
 const MAX_CONDITIONAL_PENALTY = 0.5;
 const MAX_DUPLICATION_PENALTY = 1.5;
+const NEAR_COPY_PENALTY = 0.5;
+const MAX_NEAR_COPY_PENALTY = 1;
+// Loose code matters less than the same code in a function, but still counts.
+const TOP_LEVEL_WEIGHT = 1 / 3;
 
 const cap = (max, value) => Math.min(max, value);
 const isComponent = (fn, filePath) => /\.(jsx|tsx)$/.test(filePath) && /^[A-Z]/.test(fn.name);
@@ -66,6 +73,14 @@ const duplicationFindings = (clones) =>
     endLine: c.second.endLine,
   }));
 
+// Tests are often alike on purpose, so they are left out.
+const nearCopyFindings = (nearCopies, filePath) =>
+  nearCopies
+    .filter((copy) => !copy.function.isTest && !isTestFile(filePath))
+    .map((copy) => finding('Near-Copy', copy.function, `${Math.floor(copy.similarity * 100)}% the same as ${copy.original.name} (line ${copy.original.line}), names and values aside`, NEAR_COPY_PENALTY));
+
+const weighTopLevel = (found) => (found.function === TOP_LEVEL ? { ...found, penalty: Math.round(found.penalty * TOP_LEVEL_WEIGHT * 1000) / 1000 } : found);
+
 const fileFindings = (analysis, limits) =>
   analysis.loc > limits.fileLoc
     ? [finding('Large File', null, `${analysis.loc} lines of code (limit ${limits.fileLoc})`, cap(1.5, 0.5 + 0.001 * (analysis.loc - limits.fileLoc)))]
@@ -77,8 +92,9 @@ export const detectSmells = (analysis, filePath, limits = THRESHOLDS) => {
     ...units.flatMap((fn) => functionChecks.map((check) => check(fn, filePath, limits)).filter(Boolean)),
     ...capTotal(conditionalFindings(units, limits), MAX_CONDITIONAL_PENALTY),
     ...capTotal(duplicationFindings(analysis.clones), MAX_DUPLICATION_PENALTY),
+    ...capTotal(nearCopyFindings(analysis.nearCopies, filePath), MAX_NEAR_COPY_PENALTY),
     ...fileFindings(analysis, limits),
-  ].sort((a, b) => a.line - b.line);
+  ].map(weighTopLevel).sort((a, b) => a.line - b.line);
 };
 
 export const penaltyOf = (findings) => Math.round(findings.reduce((sum, f) => sum + f.penalty, 0) * 1000) / 1000;

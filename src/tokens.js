@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseForESLint } from '@typescript-eslint/parser';
 import { languageOf } from './languages.js';
-import { isComment, leaves, parseTree } from './syntax-tree.js';
+import { isComment, isTestModule, leaves, parseTree } from './syntax-tree.js';
 
 const isImport = (node) => node.type === 'ImportDeclaration' || (node.type.startsWith('Export') && Boolean(node.source));
 
@@ -38,12 +38,6 @@ const readScriptTokens = (absolutePath, interner) => {
     tokens.push({ id: inImport ? interner.unique() : interner.idOf(token.value), line: token.loc.start.line, endLine: token.loc.end.line });
   }
   return tokens;
-};
-
-const isTestModule = (node, text) => {
-  if (node.type !== 'mod_item') return false;
-  const before = node.parent.children[node.parent.children.indexOf(node) - 1];
-  return before?.type === 'attribute_item' && /cfg\(.*\btest\b/.test(text.slice(before.start, before.end));
 };
 
 // The same for the other languages; a Rust file's own test module is left out like test files are.

@@ -99,9 +99,12 @@ const enterFunction = (state, node) =>
 const leaveFunction = (state) =>
   state.nestedFunctions > 0 ? { ...state, nestedFunctions: state.nestedFunctions - 1 } : { ...state, root: null };
 
+// What a token looks like with names and values ignored. JSX names stay: they are the structure.
+const SHAPES = { Identifier: 'name', PrivateIdentifier: 'name', String: 'value', Numeric: 'value', Template: 'value', RegularExpression: 'value', JSXText: 'value' };
+
 const fileReport = (sourceCode, topLevel) => {
   const tokens = sourceCode.ast.tokens;
-  return { kind: 'file', loc: codeLines(tokens), topLevel: topLevelCode({ ...topLevel, cognitive: 0 }, topLevel.firstLine), tokens: tokens.map((t) => ({ value: t.value, start: t.loc.start.line, end: t.loc.end.line })) };
+  return { kind: 'file', loc: codeLines(tokens), topLevel: topLevelCode({ ...topLevel, cognitive: 0 }, topLevel.firstLine), tokens: tokens.map((t) => ({ value: t.value, shape: SHAPES[t.type] ?? t.value, at: t.range[0], start: t.loc.start.line, end: t.loc.end.line })) };
 };
 
 const TRACKED_TYPES = [...new Set([...BRANCH_TYPES, ...NESTING_TYPES, ...OPTIONAL_TYPES, 'SwitchCase', 'LogicalExpression', 'AssignmentExpression'])];
