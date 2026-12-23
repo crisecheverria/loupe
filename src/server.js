@@ -8,6 +8,7 @@ import { checkBranch, checkUncommitted } from './changes.js';
 import { checkAddedArchitecture, checkArchitecture } from './architecture.js';
 import { findAddedDuplicates, findDuplicates } from './duplicates.js';
 import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
+import { findOverlap } from './overlap.js';
 import { findAddedUnused, findUnused } from './unused.js';
 import { CONFIG_FILE, loadConfig } from './config.js';
 import { repoRoot } from './git.js';
@@ -134,6 +135,19 @@ registerScopedTool(
   `Find code nothing uses. JS/TS: files, exports and package.json dependencies, and files only tests use. Rust, Python, Go, Java and Lua: definitions whose name appears nowhere else, and Rust files no mod statement declares. Entry points are found from configs, scripts and path strings; name others under unused.entries in ${CONFIG_FILE}. Check a finding before deleting it.`,
   'code',
   { checkAll: findUnused, checkAdded: findAddedUnused },
+);
+
+server.registerTool(
+  'code_health_overlap',
+  {
+    description: `Compare a repository's git worktrees (uncommitted work included): which change the same files, which are stacked on another, and which files would conflict when merged. Give files to ask, before starting work, which other worktrees already change them; leave files out before opening a PR. A pair without conflicts can still break each other's behaviour. The repository is not modified. ${OFFLINE}`,
+    inputSchema: {
+      ...repoInput,
+      base_ref: z.string().optional().describe("What the worktrees will be merged into (default: origin's main branch)."),
+      files: z.array(z.string().min(1)).min(1).optional().describe('Files or folders, relative to the repository root: lists only the other worktrees that change them.'),
+    },
+  },
+  run(async ({ git_repository_path, base_ref, files }) => json(findOverlap(absolute(git_repository_path), { base: base_ref, files }))),
 );
 
 server.registerTool(

@@ -5,8 +5,24 @@ import { isSupported } from './analyze.js';
 
 const GENERATED = /(^|\/)(node_modules|__generated__|generated|dist|build)\/|\.generated\.|\.min\.js$/;
 
-export const git = (repo, args) =>
-  execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+// Exit codes in `accepted` are answers rather than failures (merge-tree's 1 means conflicts).
+export const git = (repo, args, env = {}, accepted = []) => {
+  try {
+    return execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...env } });
+  } catch (error) {
+    if (accepted.includes(error.status)) return error.stdout;
+    throw error;
+  }
+};
+
+export const succeeds = (repo, args) => {
+  try {
+    git(repo, args);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export const repoRoot = (repo) => git(repo, ['rev-parse', '--show-toplevel']).trim();
 

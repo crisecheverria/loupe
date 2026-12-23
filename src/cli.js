@@ -6,6 +6,7 @@ import { checkBranch, checkUncommitted } from './changes.js';
 import { checkAddedArchitecture, checkArchitecture } from './architecture.js';
 import { findAddedDuplicates, findDuplicates } from './duplicates.js';
 import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
+import { findOverlap } from './overlap.js';
 import { findAddedUnused, findUnused } from './unused.js';
 
 const USAGE = `Usage:
@@ -25,6 +26,9 @@ const USAGE = `Usage:
   codehealth --unused [dir]       files, exports and dependencies nothing uses
     --changed                     only code you added since the last commit
     --branch <base>               only code added on this branch
+  codehealth --overlap [repo]     git worktrees that change the same files, and likely merge conflicts
+    --base <ref>                  what they will be merged into (default: origin's main branch)
+    --file <path>                 only which other worktrees change this file or folder (repeatable)
   codehealth --json ...           print JSON instead
 
 Settings: an optional .codehealth.json at the repo root, for example
@@ -35,7 +39,7 @@ Settings: an optional .codehealth.json at the repo root, for example
     "architecture": { "forbidden": [{ "from": "packages/ui/", "to": "packages/app/", "message": "ui is shared" }] },
     "unused": { "entries": ["src/worker.ts"] }
   }
-ignore applies to --changed, --branch, --hotspots, --duplicates, --architecture and --unused; a file you name yourself is always reviewed.
+ignore applies to every check except reviewing named files; a file you name yourself is always reviewed.
 
 Languages: JS/TS, Rust, Python, Go, Java and Lua. Circular imports are checked in JS/TS, Python and Lua,
 where load order matters; unused exports and dependencies in JS/TS, unused definitions in the others.`;
@@ -133,7 +137,42 @@ const reviewScope = ({ checkAll, checkAdded, toLines }) => async (args, asJson) 
   return { text: asJson ? JSON.stringify(report, null, 2) : toLines(report).join('\n'), failed: onlyAdded && report.metadata.total > 0 };
 };
 
+const overlapPairLines = ({ worktrees, stacked, files, conflicts }) => {
+  const [a, b] = worktrees.map((folder) => path.basename(folder));
+  const relation = stacked ? `, stacked: ${path.basename(stacked.top)} is built on ${path.basename(stacked.base)}` : '';
+  return [
+    `${a} + ${b}: ${files.length} shared files, ${conflicts.length} likely conflicts${relation}`,
+    ...conflicts.map((file) => `  conflict  ${file}`),
+    ...files.filter((file) => !conflicts.includes(file)).map((file) => `  shared    ${file}`),
+  ];
+};
+
+const worktreeLine = (w) => `  ${path.basename(w.path)}: ${w['changed-file-count']} files, last change ${w['last-change']}${w.uncommitted ? ', uncommitted changes' : ''} [${w.branch}]`;
+
+const touchingLines = (touching) => [
+  `Overlap: ${touching.length} other worktrees change these files`,
+  ...touching.flatMap((w) => [worktreeLine(w), ...w.files.map((file) => `    ${file}`)]),
+];
+
+const allPairLines = ({ base, metadata, worktrees, pairs }) => [
+  `Overlap: ${pairs.length} pairs (${metadata['active-count']} of ${metadata['worktree-count']} worktrees have work that is not in ${base})`,
+  ...worktrees.map(worktreeLine),
+  ...pairs.flatMap((pair) => ['', ...overlapPairLines(pair)]),
+];
+
+const overlapLines = (report) => [
+  ...(report.touching ? touchingLines(report.touching) : allPairLines(report)),
+  ...report.errors.map((e) => `${e.path}: NOT checked: ${e.error}`),
+];
+
+const reviewOverlap = (args, asJson) => {
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { base: { type: 'string' }, file: { type: 'string', multiple: true } } });
+  const report = findOverlap(path.resolve(positionals[0] ?? '.'), { base: values.base, files: values.file });
+  return { text: asJson ? JSON.stringify(report, null, 2) : overlapLines(report).join('\n'), failed: false };
+};
+
 const COMMANDS = new Map([
+  ['--overlap', reviewOverlap],
   ['--hotspots', reviewHotspots],
   ['--duplicates', reviewDuplicates],
   ['--architecture', reviewScope({ checkAll: checkArchitecture, checkAdded: checkAddedArchitecture, toLines: architectureLines })],
