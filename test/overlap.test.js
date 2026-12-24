@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findOverlap } from '../src/overlap.js';
 
-const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'codehealth-overlap-test-')));
+const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'loupe-overlap-test-')));
 const at = (name) => path.join(root, name);
 const git = (name, ...args) =>
   execFileSync('git', ['-C', at(name), '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'pipe', encoding: 'utf8' });
@@ -26,7 +26,7 @@ let untouched;
 
 before(() => {
   execFileSync('git', ['init', '-q', '-b', 'main', at('main')]);
-  commit('main', { 'shared é.txt': lines(), 'far.txt': lines(), 'moved.txt': lines(), 'same.txt': 'a\n', 'skip.txt': 'a\n', '.codehealth.json': '{"ignore":["skip.txt"]}' });
+  commit('main', { 'shared é.txt': lines(), 'far.txt': lines(), 'moved.txt': lines(), 'same.txt': 'a\n', 'skip.txt': 'a\n', '.loupe.json': '{"ignore":["skip.txt"]}' });
   ['one', 'two', 'new', 'idle', 'landed'].forEach((name) => worktree(name));
   commit('one', { 'shared é.txt': lines({ 5: 'one' }), 'far.txt': lines({ 2: 'one' }), 'same.txt': 'b\n', 'skip.txt': 'one\n', 'moved.txt': lines({ 9: 'one' }) });
   commit('two', { 'shared é.txt': lines({ 5: 'two' }), 'far.txt': lines({ 28: 'two' }), 'same.txt': 'b\n', 'skip.txt': 'two\n' });

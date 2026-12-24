@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pullRequestLines, reviewPullRequest } from '../src/pull-request.js';
 
-const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'codehealth-pull-test-')));
+const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'loupe-pull-test-')));
 const at = (...names) => path.join(root, ...names);
 const git = (name, ...args) =>
   execFileSync('git', ['-C', at(name), '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'pipe', encoding: 'utf8' });
@@ -18,7 +18,7 @@ const commit = (name, files) => {
 const steps = (name, count) => `export function ${name}(b) {\n  let sum = 0;\n${Array.from({ length: count }, (_, i) => `  if (b.has('${i}')) sum += b.size;`).join('\n')}\n  return sum;\n}\n`;
 const branches = (name, count) => `export function ${name}(a) {\n${Array.from({ length: count }, (_, i) => `  if (a === ${i}) return ${i * 7};`).join('\n')}\n  return a;\n}\n`;
 const copied = 'export const rows = (items) => items.filter((i) => i.active && i.price > 10).map((i) => ({ id: i.id, total: i.price * i.count + i.fee, name: i.name.trim() })).sort((a, b) => a.total - b.total).slice(0, 10);\n';
-const checkouts = () => readdirSync(tmpdir()).filter((name) => name.startsWith('codehealth-pr-'));
+const checkouts = () => readdirSync(tmpdir()).filter((name) => name.startsWith('loupe-pr-'));
 const state = () => [git('mine', 'status', '--porcelain'), git('mine', 'worktree', 'list'), git('mine', 'branch'), git('mine', 'stash', 'list')].join('\n');
 
 let report;

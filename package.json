@@ -1,12 +1,12 @@
 {
-  "name": "local-codehealth",
+  "name": "loupe",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Offline Code Health CLI and MCP server for JS/TS, Rust, Python, Go, Java and Lua",
   "bin": {
-    "codehealth": "src/cli.js",
-    "codehealth-mcp": "src/server.js"
+    "loupe": "src/cli.js",
+    "loupe-mcp": "src/server.js"
   },
   "scripts": {
     "test": "node --test",

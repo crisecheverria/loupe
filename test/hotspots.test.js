@@ -9,7 +9,7 @@ import { findHotspots } from '../src/hotspots.js';
 const complexSource = (ifs, note) =>
   `// ${note}\nexport function big(x) {\n  let y = 0;\n${Array.from({ length: ifs }, (_, i) => `  if (x === ${i}) y += 1;`).join('\n')}\n  return y;\n}\n`;
 
-const repo = mkdtempSync(path.join(tmpdir(), 'codehealth-hotspots-'));
+const repo = mkdtempSync(path.join(tmpdir(), 'loupe-hotspots-'));
 const git = (...args) =>
   execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'pipe' });
 const commit = (files) => {

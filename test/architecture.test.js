@@ -21,7 +21,7 @@ const found = ({ findings }) => findings.map((f) => `${f.rule} ${f.name}:${f.lin
 const cycles = (report) => report.findings.filter((f) => f.cycle).map((f) => f.cycle);
 
 beforeEach(() => {
-  repo = mkdtempSync(path.join(tmpdir(), 'codehealth-architecture-'));
+  repo = mkdtempSync(path.join(tmpdir(), 'loupe-architecture-'));
   git('init', '-q', '-b', 'main');
   write('package.json', '{ "name": "root" }');
   write('packages/app/package.json', '{ "name": "@x/app", "dependencies": { "@x/ui": "*" } }');
@@ -62,7 +62,7 @@ test('type-only and lazy imports do not make a circle, require does', async () =
 });
 
 test('reports forbidden imports, types and lazy ones included, and undeclared packages', async () => {
-  write('.codehealth.json', JSON.stringify({ architecture: { forbidden: [{ from: 'packages/!(app)/', to: 'packages/app/', message: 'nothing may import app' }] } }));
+  write('.loupe.json', JSON.stringify({ architecture: { forbidden: [{ from: 'packages/!(app)/', to: 'packages/app/', message: 'nothing may import app' }] } }));
   write('packages/ui/src/Button.tsx', "import type { P } from '@x/app/page';\nconst lazy = () => import('../../app/src/page');\nimport x from '@x/app/missing';\nexport const Button = () => <b />;\n");
   const report = await checkArchitecture(repo);
   assert.deepEqual(found(report), [

@@ -24,7 +24,7 @@ const categories = async () => (await reviewFile(path.join(repo, 'src/app.js')))
 const hotspotNames = async () => (await findHotspots(repo)).hotspots.map((h) => h.name).sort();
 
 beforeEach(() => {
-  repo = mkdtempSync(path.join(tmpdir(), 'codehealth-config-'));
+  repo = mkdtempSync(path.join(tmpdir(), 'loupe-config-'));
   git('init', '-q');
   write('src/app.js', SOURCE);
   write('src/__tests__/app.test.js', SOURCE);
@@ -77,11 +77,18 @@ test('ignore patterns match files, folders and globs', () => {
 
 test('a mistake in the config is an error, not ignored', () => {
   configure({ limits: { complexty: 12 } });
-  assert.throws(() => loadConfig(repo), /\.codehealth\.json is invalid.*complexty/);
+  assert.throws(() => loadConfig(repo), /\.loupe\.json is invalid.*complexty/);
   configure({ limits: { complexity: 'high' } });
   assert.throws(() => loadConfig(repo), /limits\.complexity/);
   write(CONFIG_FILE, '{ nope');
   assert.throws(() => loadConfig(repo), /not valid JSON/);
+});
+
+test('a settings file with the old name still works, and the new name wins', () => {
+  write('.codehealth.json', JSON.stringify({ limits: { complexity: 30 } }));
+  assert.equal(loadConfig(repo).limits.complexity, 30);
+  configure({ limits: { complexity: 40 } });
+  assert.equal(loadConfig(repo).limits.complexity, 40);
 });
 
 test('a worktree uses the main checkout config unless it has its own', async () => {

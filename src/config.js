@@ -3,7 +3,9 @@ import path from 'node:path';
 import { z } from 'zod';
 import { THRESHOLDS } from './smells.js';
 
-export const CONFIG_FILE = '.codehealth.json';
+export const CONFIG_FILE = '.loupe.json';
+// The name before this tool was called loupe, still read where there is no new one.
+const OLD_CONFIG_FILE = '.codehealth.json';
 
 const limit = z.number().int().min(1).optional();
 
@@ -45,7 +47,7 @@ const mainCheckout = (root) => {
 const findConfigFile = (root) =>
   [root, root && mainCheckout(root)]
     .filter(Boolean)
-    .map((directory) => path.join(directory, CONFIG_FILE))
+    .flatMap((directory) => [CONFIG_FILE, OLD_CONFIG_FILE].map((name) => path.join(directory, name)))
     .find((file) => existsSync(file));
 
 // Read on every call: the MCP server is long-lived and must notice edits.

@@ -24,7 +24,7 @@ export const selectFiles = (repo, config, linesToCheck) => {
   const targets = new Map(files.map((name) => [name, linesToCheck(name)]).filter(([, lines]) => lines !== null));
   const families = new Set([...targets.keys()].map(familyOf));
   const names = files.filter((name) => families.has(familyOf(name)));
-  if (names.length > MAX_FILES) throw new Error(`this check would read ${names.length} files, more than the ${MAX_FILES} it can handle; narrow it with "ignore" in .codehealth.json`);
+  if (names.length > MAX_FILES) throw new Error(`this check would read ${names.length} files, more than the ${MAX_FILES} it can handle; narrow it with "ignore" in .loupe.json`);
   return { names, targets };
 };
 

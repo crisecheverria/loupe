@@ -18,7 +18,7 @@ const write = (functions) => writeFileSync(path.join(repo, 'a.js'), functions.jo
 const verdict = async () => (await checkUncommitted(repo)).results[0];
 
 beforeEach(() => {
-  repo = mkdtempSync(path.join(tmpdir(), 'codehealth-changes-'));
+  repo = mkdtempSync(path.join(tmpdir(), 'loupe-changes-'));
   git('init', '-q', '-b', 'main');
   write(SEARCHES);
   git('add', '-A');

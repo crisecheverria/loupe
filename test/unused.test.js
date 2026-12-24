@@ -20,7 +20,7 @@ const commit = () => {
 const found = (report) => report.findings.map((f) => `${f.rule}: ${f.name}:${f.line} ${f.details.split(' ')[0]}`).sort();
 
 beforeEach(() => {
-  repo = mkdtempSync(path.join(tmpdir(), 'codehealth-unused-'));
+  repo = mkdtempSync(path.join(tmpdir(), 'loupe-unused-'));
   git('init', '-q', '-b', 'main');
   write('package.json', '{\n  "name": "app",\n  "scripts": { "start": "node src/main.js" },\n  "dependencies": {\n    "left": "1"\n  }\n}\n');
   write('src/main.js', "import left from 'left';\nimport { a } from './lib';\nleft(a);\n");
@@ -65,7 +65,7 @@ test('knows entries from path strings, configs, GraphQL documents and settings',
   write('src/query.js', 'export const Q = gql`query { a }`;\n');
   write('src/plugin.js', 'export const p = 1;\n');
   assert.deepEqual(found(await findUnused(repo)), ['Unused file: src/plugin.js:1 nothing']);
-  write('.codehealth.json', '{ "unused": { "entries": ["src/plugin.js"] } }');
+  write('.loupe.json', '{ "unused": { "entries": ["src/plugin.js"] } }');
   assert.deepEqual(found(await findUnused(repo)), []);
 });
 

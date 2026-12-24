@@ -19,7 +19,7 @@ const findBranch = (repo, branch) => {
 // Checks the commit out in a temporary folder that is always removed again, so the
 // repository's own files, and work in progress, are left alone. Git hooks don't run.
 const withCheckout = async (repo, commit, work) => {
-  const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'codehealth-pr-')));
+  const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'loupe-pr-')));
   const folder = path.join(scratch, 'checkout');
   const cleanUp = () => {
     succeeds(repo, ['worktree', 'remove', '--force', folder]);

@@ -11,30 +11,30 @@ import { pullRequestLines, reviewPullRequest } from './pull-request.js';
 import { findAddedUnused, findUnused } from './unused.js';
 
 const USAGE = `Usage:
-  codehealth <file>...            review files, costliest problem first (quickfix format: file:line: message)
-  codehealth --changed [repo]     uncommitted changes vs HEAD
-  codehealth --branch [base]      this branch vs base (default main)
-  codehealth --pr <branch>        review someone's branch: every check, only what got worse, biggest drop first
+  loupe <file>...                 review files, costliest problem first (quickfix format: file:line: message)
+  loupe --changed [repo]          uncommitted changes vs HEAD
+  loupe --branch [base]           this branch vs base (default main)
+  loupe --pr <branch>             review someone's branch: every check, only what got worse, biggest drop first
     --base <ref>                  what it will be merged into (default: origin's main branch)
-  codehealth --hotspots [dir]     unhealthy files that change often: what to refactor first
+  loupe --hotspots [dir]          unhealthy files that change often: what to refactor first
     --since <date>                history to count (default "${DEFAULT_SINCE}")
     --limit <n>                   files to list (default ${DEFAULT_LIMIT})
-  codehealth --duplicates [dir]   code that also exists in another file (tests left out)
+  loupe --duplicates [dir]        code that also exists in another file (tests left out)
     --changed                     only code you added since the last commit
     --branch <base>               only code added on this branch
     --limit <n>                   blocks to list (default ${DEFAULT_LIMIT})
-  codehealth --architecture [dir] circular, forbidden and undeclared imports (tests left out)
+  loupe --architecture [dir]      circular, forbidden and undeclared imports (tests left out)
     --changed                     only imports you added since the last commit
     --branch <base>               only imports added on this branch
-  codehealth --unused [dir]       files, exports and dependencies nothing uses
+  loupe --unused [dir]            files, exports and dependencies nothing uses
     --changed                     only code you added since the last commit
     --branch <base>               only code added on this branch
-  codehealth --overlap [repo]     git worktrees that change the same files, and likely merge conflicts
+  loupe --overlap [repo]          git worktrees that change the same files, and likely merge conflicts
     --base <ref>                  what they will be merged into (default: origin's main branch)
     --file <path>                 only which other worktrees change this file or folder (repeatable)
-  codehealth --json ...           print JSON instead
+  loupe --json ...                print JSON instead
 
-Settings: an optional .codehealth.json at the repo root, for example
+Settings: an optional .loupe.json at the repo root, for example
   {
     "limits": { "complexity": 12, "functionLoc": 90 },
     "ignore": ["public/js/texts.js", "legacy/", "**/*.stories.tsx"],
@@ -177,7 +177,7 @@ const reviewOverlap = (args, asJson) => {
 
 const reviewPr = async (args, asJson) => {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { base: { type: 'string' } } });
-  if (positionals.length !== 1) throw new Error('name one branch, as in: codehealth --pr feature/search');
+  if (positionals.length !== 1) throw new Error('name one branch, as in: loupe --pr feature/search');
   const report = await reviewPullRequest(path.resolve('.'), positionals[0], { base: values.base });
   const failed = [report.worse, report.duplicates, report.unused, report.architecture, report.errors].some((list) => list.length > 0);
   return { text: asJson ? JSON.stringify(report, null, 2) : pullRequestLines(report).join('\n'), failed };
@@ -207,6 +207,6 @@ try {
   console.log(text);
   process.exitCode = failed ? 1 : 0;
 } catch (error) {
-  console.error(`codehealth: ${error.message}`);
+  console.error(`loupe: ${error.message}`);
   process.exitCode = 2;
 }

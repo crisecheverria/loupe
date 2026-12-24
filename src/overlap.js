@@ -7,7 +7,7 @@ import { findBase, git, names, repoRoot, succeeds } from './git.js';
 const RECENT_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NO_COMMIT = /^0+$/;
-const IDENTITY = { GIT_AUTHOR_NAME: 'codehealth', GIT_AUTHOR_EMAIL: 'codehealth@example.invalid', GIT_COMMITTER_NAME: 'codehealth', GIT_COMMITTER_EMAIL: 'codehealth@example.invalid' };
+const IDENTITY = { GIT_AUTHOR_NAME: 'loupe', GIT_AUTHOR_EMAIL: 'loupe@example.invalid', GIT_COMMITTER_NAME: 'loupe', GIT_COMMITTER_EMAIL: 'loupe@example.invalid' };
 
 // One record per worktree: "worktree <path>", "HEAD <sha>", then "branch <ref>", "detached", "bare" or "prunable".
 const listWorktrees = (repo) =>
@@ -158,7 +158,7 @@ export const findOverlap = (directory, { base: wanted, files } = {}) => {
   const repo = repoRoot(directory);
   const base = findBase(repo, wanted);
   const config = loadConfig(repo);
-  const scratch = mkdtempSync(path.join(tmpdir(), 'codehealth-overlap-'));
+  const scratch = mkdtempSync(path.join(tmpdir(), 'loupe-overlap-'));
   try {
     const env = scratchEnv(repo, scratch);
     const reader = createReader(repo, env);

@@ -24,7 +24,7 @@ const commit = () => {
 const summary = ({ duplicates }) => duplicates.map((d) => [d.name, d.line, d.endLine, ...d.copies.map((c) => `${c.name}:${c.line}-${c.endLine}`)]);
 
 beforeEach(() => {
-  repo = mkdtempSync(path.join(tmpdir(), 'codehealth-duplicates-'));
+  repo = mkdtempSync(path.join(tmpdir(), 'loupe-duplicates-'));
   git('init', '-q', '-b', 'main');
   write('src/prices.js', unrelated(1) + block('prices'));
   write('src/other.js', unrelated(2));
@@ -75,7 +75,7 @@ test('leaves out tests, ignored files and imports', async () => {
   write('legacy/prices.js', block('prices'));
   write('src/x.js', `${imports}\n${unrelated(6)}`);
   write('src/y.js', `${imports}\n${unrelated(7)}`);
-  write('.codehealth.json', '{ "ignore": ["legacy/"] }');
+  write('.loupe.json', '{ "ignore": ["legacy/"] }');
   assert.deepEqual(summary(await findDuplicates(repo)), []);
 });
 

@@ -8,7 +8,7 @@ import path from 'node:path';
 // download uses the network; the code in it is parsed, never run.
 const COMMIT = 'c7e7afd437cfaecb282b9e7c366ed1dbae06ca2d';
 const SOURCE = `https://raw.githubusercontent.com/codescene-research/ai-friendliness-forge-2026/${COMMIT}/results`;
-const CACHE = path.join(homedir(), '.cache', 'local-codehealth', COMMIT);
+const CACHE = path.join(homedir(), '.cache', 'loupe', COMMIT);
 
 const download = async (name) => {
   const response = await fetch(`${SOURCE}/${name}`);

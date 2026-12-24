@@ -30,7 +30,7 @@ const importsOf = async (files, from) => {
 const found = (report) => report.findings.map((f) => `${f.rule}: ${f.name}:${f.line} ${f.details.split(' ')[0]}`).sort();
 
 beforeEach(() => {
-  repo = mkdtempSync(path.join(tmpdir(), 'codehealth-others-'));
+  repo = mkdtempSync(path.join(tmpdir(), 'loupe-others-'));
   git('init', '-q', '-b', 'main');
 });
 
@@ -93,7 +93,7 @@ test('forbidden imports work in every language, circles only where load order ma
     'src/ui.rs': 'use crate::core::Core;\n',
     'lua/p/a.lua': 'local b = require("p.b")\n',
     'lua/p/b.lua': 'local a = require("p.a")\n',
-    '.codehealth.json': '{ "architecture": { "forbidden": [{ "from": "src/core.rs", "to": "src/ui.rs" }] } }',
+    '.loupe.json': '{ "architecture": { "forbidden": [{ "from": "src/core.rs", "to": "src/ui.rs" }] } }',
   });
   assert.deepEqual(found(await checkArchitecture(repo)), ['Circular import: lua/p/a.lua:1 lua/p/a.lua', "Forbidden import: src/core.rs:1 'crate::ui::Ui'"]);
   commit();
