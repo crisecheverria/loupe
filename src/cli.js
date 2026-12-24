@@ -7,12 +7,15 @@ import { checkAddedArchitecture, checkArchitecture } from './architecture.js';
 import { findAddedDuplicates, findDuplicates } from './duplicates.js';
 import { DEFAULT_LIMIT, DEFAULT_SINCE, findHotspots } from './hotspots.js';
 import { findOverlap } from './overlap.js';
+import { pullRequestLines, reviewPullRequest } from './pull-request.js';
 import { findAddedUnused, findUnused } from './unused.js';
 
 const USAGE = `Usage:
   codehealth <file>...            review files (quickfix format: file:line: message)
   codehealth --changed [repo]     uncommitted changes vs HEAD
   codehealth --branch [base]      this branch vs base (default main)
+  codehealth --pr <branch>        review someone's branch: every check, only what got worse, biggest drop first
+    --base <ref>                  what it will be merged into (default: origin's main branch)
   codehealth --hotspots [dir]     unhealthy files that change often: what to refactor first
     --since <date>                history to count (default "${DEFAULT_SINCE}")
     --limit <n>                   files to list (default ${DEFAULT_LIMIT})
@@ -171,7 +174,16 @@ const reviewOverlap = (args, asJson) => {
   return { text: asJson ? JSON.stringify(report, null, 2) : overlapLines(report).join('\n'), failed: false };
 };
 
+const reviewPr = async (args, asJson) => {
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { base: { type: 'string' } } });
+  if (positionals.length !== 1) throw new Error('name one branch, as in: codehealth --pr feature/search');
+  const report = await reviewPullRequest(path.resolve('.'), positionals[0], { base: values.base });
+  const failed = [report.worse, report.duplicates, report.unused, report.architecture, report.errors].some((list) => list.length > 0);
+  return { text: asJson ? JSON.stringify(report, null, 2) : pullRequestLines(report).join('\n'), failed };
+};
+
 const COMMANDS = new Map([
+  ['--pr', reviewPr],
   ['--overlap', reviewOverlap],
   ['--hotspots', reviewHotspots],
   ['--duplicates', reviewDuplicates],

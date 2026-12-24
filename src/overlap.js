@@ -2,21 +2,12 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } fr
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isIgnored, loadConfig, matchesPattern } from './config.js';
-import { git, names, repoRoot, succeeds } from './git.js';
+import { findBase, git, names, repoRoot, succeeds } from './git.js';
 
-const DEFAULT_BASES = ['origin/HEAD', 'origin/main', 'origin/master', 'main', 'master'];
 const RECENT_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NO_COMMIT = /^0+$/;
 const IDENTITY = { GIT_AUTHOR_NAME: 'codehealth', GIT_AUTHOR_EMAIL: 'codehealth@example.invalid', GIT_COMMITTER_NAME: 'codehealth', GIT_COMMITTER_EMAIL: 'codehealth@example.invalid' };
-
-const isCommit = (repo, ref) => succeeds(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-
-const findBase = (repo, wanted) => {
-  const base = (wanted ? [wanted] : DEFAULT_BASES).find((ref) => isCommit(repo, ref));
-  if (!base) throw new Error(wanted ? `unknown base "${wanted}"` : 'no main branch found; name one with --base');
-  return base;
-};
 
 // One record per worktree: "worktree <path>", "HEAD <sha>", then "branch <ref>", "detached", "bare" or "prunable".
 const listWorktrees = (repo) =>

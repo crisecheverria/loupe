@@ -24,6 +24,16 @@ export const succeeds = (repo, args) => {
   }
 };
 
+const DEFAULT_BASES = ['origin/HEAD', 'origin/main', 'origin/master', 'main', 'master'];
+
+export const isCommit = (repo, ref) => succeeds(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+
+export const findBase = (repo, wanted) => {
+  const base = (wanted ? [wanted] : DEFAULT_BASES).find((ref) => isCommit(repo, ref));
+  if (!base) throw new Error(wanted ? `unknown base "${wanted}"` : 'no main branch found; name one with --base');
+  return base;
+};
+
 export const repoRoot = (repo) => git(repo, ['rev-parse', '--show-toplevel']).trim();
 
 export const isAnalyzable = (file) => isSupported(file) && !GENERATED.test(file);
