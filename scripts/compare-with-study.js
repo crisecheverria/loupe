@@ -8,7 +8,15 @@ import { loadSamples } from './study-data.js';
 
 const SAVED = new URL('study-result.json', import.meta.url);
 const PATH = '/nowhere/study.py';
-const SMELLS = ['Bumpy Road Ahead', 'Complex Method', 'Deep, Nested Complexity', 'Complex Conditional', 'Excess Number of Function Arguments', 'Large Method'];
+// What the study calls each problem, and what it is called here.
+const SMELLS = {
+  'Bumpy Road Ahead': 'Nested blocks',
+  'Complex Method': 'Complex function',
+  'Deep, Nested Complexity': 'Deep nesting',
+  'Complex Conditional': 'Complex condition',
+  'Excess Number of Function Arguments': 'Too many parameters',
+  'Large Method': 'Long function',
+};
 const NOTICEABLE = 0.005;
 
 const round = (value) => Math.round(value * 1000) / 1000;
@@ -21,9 +29,9 @@ const withReviews = async (samples) => {
 
 // CodeScene lists no findings for code outside functions, though its score counts that code,
 // so ours can't be confirmed one by one.
-const smellAgreement = (samples, category) => {
-  const keys = (smells) => new Set(smells.filter((s) => s.category === category && s.function !== TOP_LEVEL).map((s) => s.function));
-  const pairs = samples.map((sample) => ({ theirs: keys(sample.smells), ours: keys(sample.own.review) }));
+const smellAgreement = (samples, [theirName, category]) => {
+  const keys = (smells, name) => new Set(smells.filter((s) => s.category === name && s.function !== TOP_LEVEL).map((s) => s.function));
+  const pairs = samples.map((sample) => ({ theirs: keys(sample.smells, theirName), ours: keys(sample.own.review, category) }));
   const theirs = pairs.flatMap((p) => [...p.theirs].map((name) => p.ours.has(name)));
   const ours = pairs.flatMap((p) => [...p.ours].map((name) => p.theirs.has(name)));
   return { [`${category}: theirs we find`]: share(theirs.filter(Boolean), theirs), [`${category}: ours they find`]: share(ours.filter(Boolean), ours) };
@@ -54,7 +62,7 @@ const changeAgreement = async (samples) => {
 
 const [main, sonnet, claude] = await Promise.all(['qwen3', 'sonnet', 'claude'].map(loadSamples));
 const samples = await withReviews(main);
-const result = Object.assign(scoreAgreement(samples), await changeAgreement([...sonnet, ...claude]), ...SMELLS.map((category) => smellAgreement(samples, category)));
+const result = Object.assign(scoreAgreement(samples), await changeAgreement([...sonnet, ...claude]), ...Object.entries(SMELLS).map((names) => smellAgreement(samples, names)));
 const saved = existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, 'utf8')) : {};
 console.log(`${samples.length} Python files`);
 console.table(Object.fromEntries(Object.entries(result).map(([name, now]) => [name, { saved: saved[name], now }])));

@@ -15,7 +15,7 @@ export const THRESHOLDS = {
 
 const MAX_CONDITIONAL_PENALTY = 0.5;
 const MAX_DUPLICATION_PENALTY = 1.5;
-export const NEAR_COPY = 'Near-Copy';
+export const NEAR_COPY = 'Near-copy';
 const NEAR_COPY_PENALTY = 0.5;
 const MAX_NEAR_COPY_PENALTY = 1;
 // Loose code matters less than the same code in a function, but still counts.
@@ -41,24 +41,24 @@ const finding = (category, fn, details, penalty) => ({
 
 const functionChecks = [
   (fn, filePath, limits) => fn.complexity >= limits.complexity &&
-    finding('Complex Method', fn, `cyclomatic complexity ${fn.complexity} (limit ${limits.complexity - 1})`, cap(1.2, 0.2 + 0.03 * (fn.complexity - limits.complexity))),
+    finding('Complex function', fn, `cyclomatic complexity ${fn.complexity} (limit ${limits.complexity - 1})`, cap(1.2, 0.2 + 0.03 * (fn.complexity - limits.complexity))),
   (fn, filePath, limits) => fn.loc > locLimit(fn, filePath, limits) &&
-    finding('Large Method', fn, `${fn.loc} lines of code (limit ${locLimit(fn, filePath, limits)})`, cap(1, 0.15 + 0.003 * (fn.loc - locLimit(fn, filePath, limits)))),
+    finding('Long function', fn, `${fn.loc} lines of code (limit ${locLimit(fn, filePath, limits)})`, cap(1, 0.15 + 0.003 * (fn.loc - locLimit(fn, filePath, limits)))),
   (fn, filePath, limits) => fn.complexity >= limits.complexity && fn.loc > locLimit(fn, filePath, limits) &&
-    finding('Brain Method', fn, 'both complex and long: split it into smaller functions', 0.1),
+    finding('Complex and long', fn, 'both complex and long: split it into smaller functions', 0.1),
   (fn, filePath, limits) => fn.cognitive >= limits.cognitive &&
-    finding('High Cognitive Complexity', fn, `cognitive complexity ${fn.cognitive} (limit ${limits.cognitive - 1})`, cap(0.6, 0.1 + 0.02 * (fn.cognitive - limits.cognitive))),
+    finding('Hard to follow', fn, `cognitive complexity ${fn.cognitive} (limit ${limits.cognitive - 1})`, cap(0.6, 0.1 + 0.02 * (fn.cognitive - limits.cognitive))),
   (fn, filePath, limits) => fn.maxDepth >= limits.depth &&
-    finding('Deep, Nested Complexity', fn, `nesting depth ${fn.maxDepth} (limit ${limits.depth - 1})`, 0.3),
+    finding('Deep nesting', fn, `nesting depth ${fn.maxDepth} (limit ${limits.depth - 1})`, 0.3),
   (fn, filePath, limits) => fn.bumps >= limits.bumps &&
-    finding('Bumpy Road Ahead', fn, `${fn.bumps} separate blocks of nested logic`, cap(0.6, 0.15 * fn.bumps)),
+    finding('Nested blocks', fn, `${fn.bumps} separate blocks of nested logic`, cap(0.6, 0.15 * fn.bumps)),
   (fn, filePath, limits) => fn.params >= limits.params &&
-    finding('Excess Number of Function Arguments', fn, `${fn.params} parameters (limit ${limits.params - 1})`, cap(0.4, 0.1 + 0.05 * (fn.params - limits.params))),
+    finding('Too many parameters', fn, `${fn.params} parameters (limit ${limits.params - 1})`, cap(0.4, 0.1 + 0.05 * (fn.params - limits.params))),
 ];
 
 const conditionalFindings = (functions, limits) =>
   functions.flatMap((fn) =>
-    fn.conditionals.filter((c) => c.operators >= limits.conditionalOperators).map((c) => ({ ...finding('Complex Conditional', fn, `${c.operators} logical operators in one condition`, 0.1), line: c.line, endLine: c.line })),
+    fn.conditionals.filter((c) => c.operators >= limits.conditionalOperators).map((c) => ({ ...finding('Complex condition', fn, `${c.operators} logical operators in one condition`, 0.1), line: c.line, endLine: c.line })),
   );
 
 const capTotal = (findings, max) => {
@@ -69,7 +69,7 @@ const capTotal = (findings, max) => {
 
 const duplicationFindings = (clones) =>
   clones.map((c) => ({
-    ...finding('Code Duplication', null, `${c.tokens} duplicated tokens: lines ${c.first.line}-${c.first.endLine} and ${c.second.line}-${c.second.endLine}`, 0.3),
+    ...finding('Duplicate code', null, `${c.tokens} duplicated tokens: lines ${c.first.line}-${c.first.endLine} and ${c.second.line}-${c.second.endLine}`, 0.3),
     line: c.second.line,
     endLine: c.second.endLine,
   }));
@@ -84,7 +84,7 @@ const weighTopLevel = (found) => (found.function === TOP_LEVEL ? { ...found, pen
 
 const fileFindings = (analysis, limits) =>
   analysis.loc > limits.fileLoc
-    ? [finding('Large File', null, `${analysis.loc} lines of code (limit ${limits.fileLoc})`, cap(1.5, 0.5 + 0.001 * (analysis.loc - limits.fileLoc)))]
+    ? [finding('Long file', null, `${analysis.loc} lines of code (limit ${limits.fileLoc})`, cap(1.5, 0.5 + 0.001 * (analysis.loc - limits.fileLoc)))]
     : [];
 
 export const detectSmells = (analysis, filePath, limits = THRESHOLDS) => {

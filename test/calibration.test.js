@@ -8,10 +8,10 @@ import { scoreOf } from '../src/smells.js';
 // update it only when that was the intention.
 const EXPECTED = {
   'healthy.ts': [10, []],
-  'complex.js': [9.27, ['Complex Method', 'High Cognitive Complexity']],
-  'nested.js': [9.2, ['Bumpy Road Ahead', 'Complex Conditional', 'Deep, Nested Complexity', 'Excess Number of Function Arguments']],
-  'brain.tsx': [9.4, ['Brain Method', 'Complex Method', 'Large Method']],
-  'duplicated.js': [9.7, ['Code Duplication']],
+  'complex.js': [9.27, ['Complex function', 'Hard to follow']],
+  'nested.js': [9.2, ['Complex condition', 'Deep nesting', 'Nested blocks', 'Too many parameters']],
+  'brain.tsx': [9.4, ['Complex and long', 'Complex function', 'Long function']],
+  'duplicated.js': [9.7, ['Duplicate code']],
 };
 
 Object.entries(EXPECTED).forEach(([name, [score, categories]]) =>
@@ -26,7 +26,7 @@ Object.entries(EXPECTED).forEach(([name, [score, categories]]) =>
 
 test('a very large file loses points for its size', async () => {
   const result = await reviewSource('export const a = 1;\n'.replace('a', 'a0') + Array.from({ length: 1100 }, (_, i) => `export { a0 as b${i} };`).join('\n'), '/nowhere/large.js');
-  assert.ok(result.review.some((f) => f.category === 'Large File'));
+  assert.ok(result.review.some((f) => f.category === 'Long file'));
 });
 
 test('below 4 the score keeps falling without reaching the floor, and 4 and up are plain', () => {

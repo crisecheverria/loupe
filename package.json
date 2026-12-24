@@ -1,9 +1,20 @@
 {
-  "name": "loupe",
+  "name": "@crisecheverria/loupe",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Offline Code Health CLI and MCP server for JS/TS, Rust, Python, Go, Java and Lua",
+  "description": "Scores how easy code is to read and change, offline. CLI and MCP server for JS/TS, Rust, Python, Go, Java and Lua",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crisecheverria/loupe.git"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "src"
+  ],
   "bin": {
     "loupe": "src/cli.js",
     "loupe-mcp": "src/server.js"

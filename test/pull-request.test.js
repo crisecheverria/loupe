@@ -63,7 +63,7 @@ test('prints small drops on one line, without their findings', () => {
   const lines = pullRequestLines(report);
   assert.match(lines[0], /^origin\/feature\/search \(\w{10}\) against origin\/HEAD: 3 files checked, 2 worse, 0 better$/);
   assert.equal(lines.filter((line) => line.startsWith('small.js')).length, 1);
-  assert.ok(lines.some((line) => line.startsWith('large.js:1:   introduced [Complex Method] large:')));
+  assert.ok(lines.some((line) => line.startsWith('large.js:1:   introduced [Complex function] large:')));
 });
 
 test('without the server it says the version may be old, and an unknown branch is an error', async () => {

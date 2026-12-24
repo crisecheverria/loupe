@@ -53,7 +53,7 @@ const quickfixLines = (result) =>
   result.error
     ? [`${result.path}:1: error: ${result.error}`]
     : [
-        `${result.path}:1: Code Health ${result.score}, ${result.loc} lines of code`,
+        `${result.path}:1: Score ${result.score}, ${result.loc} lines of code`,
         ...result.problems.map((p) => `${result.path}:1: ${p.category} costs ${p.penalty} in ${p.count} ${p.count === 1 ? 'place' : 'places'}. ${p.fix}`),
         ...result.review.map((f) => `${result.path}:${f.line}: [${f.category}] ${f.function ? `${f.function}: ` : ''}${f.details} (-${f.penalty})`),
       ];
@@ -82,7 +82,7 @@ const reviewChanges = async (args, asJson) => {
 
 const hotspotLines = ({ repo, since, metadata, hotspots, errors }) => [
   `Hotspots since ${since} (${metadata['changed-file-count']} changed files, ${metadata['analyzed-file-count']} analyzed)`,
-  ...hotspots.map((h) => `${path.join(repo, h.name)}:1: hotspot ${h.hotspot} (Code Health ${h.score}, ${h.loc} lines of code, ${h.commits} commits)`),
+  ...hotspots.map((h) => `${path.join(repo, h.name)}:1: hotspot ${h.hotspot} (score ${h.score}, ${h.loc} lines of code, ${h.commits} commits)`),
   ...errors.map((e) => `${path.join(repo, e.name)}:1: error: ${e.error}`),
 ];
 

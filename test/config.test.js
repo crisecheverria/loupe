@@ -37,15 +37,15 @@ afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
 test('without a config file the defaults apply', async () => {
   assert.deepEqual(loadConfig(repo).limits, THRESHOLDS);
-  assert.deepEqual(await categories(), ['Complex Conditional', 'Complex Method']);
+  assert.deepEqual(await categories(), ['Complex condition', 'Complex function']);
   assert.deepEqual(await hotspotNames(), ['legacy/old.js', 'src/__tests__/app.test.js', 'src/app.js']);
 });
 
 test('repo limits replace only the defaults they name', async () => {
   configure({ limits: { complexity: 30 } });
-  assert.deepEqual(await categories(), ['Complex Conditional']);
+  assert.deepEqual(await categories(), ['Complex condition']);
   configure({ limits: { conditionalOperators: 3 } });
-  assert.deepEqual(await categories(), ['Complex Method']);
+  assert.deepEqual(await categories(), ['Complex function']);
 });
 
 test('ignored files are left out of hotspots, but still reviewed when named', async () => {
@@ -96,7 +96,7 @@ test('a worktree uses the main checkout config unless it has its own', async () 
   git('worktree', 'add', '-q', worktree);
   configure({ limits: { complexity: 30 } });
   assert.equal(loadConfig(worktree).limits.complexity, 30);
-  assert.deepEqual((await reviewFile(path.join(worktree, 'src/app.js'))).review.map((f) => f.category), ['Complex Conditional']);
+  assert.deepEqual((await reviewFile(path.join(worktree, 'src/app.js'))).review.map((f) => f.category), ['Complex condition']);
   write(`trees/one/${CONFIG_FILE}`, JSON.stringify({ limits: { complexity: 40 } }));
   assert.equal(loadConfig(worktree).limits.complexity, 40);
 });

@@ -8,7 +8,7 @@ const SEARCH = {
   rs: (name, sign, target) => `fn ${name}(items: &[i32], ${target}: i32) -> i32 {\n    let mut low = 0;\n    let mut high = items.len() - 1;\n    let mut found = -1;\n    while low <= high {\n        let middle = (low + high) / 2;\n        if items[middle] ${sign} ${target} {\n            found = middle;\n            high = middle - 1;\n        } else {\n            low = middle + 1;\n        }\n    }\n    found\n}\n`,
 };
 
-const nearCopies = async (source, file) => (await reviewSource(source, `/nowhere/${file}`)).review.filter((f) => f.category === 'Near-Copy');
+const nearCopies = async (source, file) => (await reviewSource(source, `/nowhere/${file}`)).review.filter((f) => f.category === 'Near-copy');
 
 Object.entries(SEARCH).forEach(([ext, make]) =>
   test(`${ext}: finds a function that is another one with small changes`, async () => {
@@ -26,7 +26,7 @@ test('short functions, different ones and exact copies are not near-copies', asy
   assert.deepEqual(await nearCopies(SEARCH.js('lower', '>=', 'target') + other, 'a.js'), []);
   const same = SEARCH.js('lower', '>=', 'target');
   const { review } = await reviewSource(same + same.replace('lower', 'again'), '/nowhere/a.js');
-  assert.deepEqual(review.map((f) => f.category), ['Code Duplication']);
+  assert.deepEqual(review.map((f) => f.category), ['Duplicate code']);
 });
 
 test('tests may look alike, in test files and in Rust test modules', async () => {

@@ -36,7 +36,7 @@ Object.entries(SCRIPTS).forEach(([ext, source]) =>
     const { topLevel, functions } = await analyzeSource(source, `/nowhere/a.${ext}`);
     assert.deepEqual([topLevel.complexity, topLevel.line, functions.length], [11, 3, 1]);
     const { review } = await reviewSource(source, `/nowhere/a.${ext}`);
-    assert.deepEqual(review.map((f) => [f.category, f.function, f.line]), [['Complex Method', 'top-level code', 3]]);
+    assert.deepEqual(review.map((f) => [f.category, f.function, f.line]), [['Complex function', 'top-level code', 3]]);
   }),
 );
 

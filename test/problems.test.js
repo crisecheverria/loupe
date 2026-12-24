@@ -5,10 +5,10 @@ import { byCost, rankProblems } from '../src/problems.js';
 import { detectSmells } from '../src/smells.js';
 
 const found = (category, line, penalty) => ({ category, line, penalty });
-const REVIEW = [found('Large Method', 1, 0.2), found('Near-Copy', 5, 0.1), found('Complex Method', 7, 0.25), found('Near-Copy', 9, 0.1), found('Large Method', 20, 0.3), found('Near-Copy', 30, 0.1)];
+const REVIEW = [found('Long function', 1, 0.2), found('Near-copy', 5, 0.1), found('Complex function', 7, 0.25), found('Near-copy', 9, 0.1), found('Long function', 20, 0.3), found('Near-copy', 30, 0.1)];
 
 test('ranks kinds of problem by what they cost in total', () => {
-  assert.deepEqual(rankProblems(REVIEW).map((p) => [p.category, p.count, p.penalty]), [['Large Method', 2, 0.5], ['Near-Copy', 3, 0.3], ['Complex Method', 1, 0.25]]);
+  assert.deepEqual(rankProblems(REVIEW).map((p) => [p.category, p.count, p.penalty]), [['Long function', 2, 0.5], ['Near-copy', 3, 0.3], ['Complex function', 1, 0.25]]);
 });
 
 test('lists findings in that order, the costliest of each kind first, then by line', () => {

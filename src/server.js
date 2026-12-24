@@ -35,18 +35,18 @@ const filePathInput = { file_path: z.string().describe('Absolute path to the fil
 const repoInput = { git_repository_path: z.string().describe('Absolute path to a git repository.') };
 
 server.registerTool(
-  'code_health_score',
-  { description: `Code Health score of one ${LANGUAGES} file. ${SCALE} ${OFFLINE}`, inputSchema: filePathInput },
+  'score',
+  { description: `Score of one ${LANGUAGES} file. ${SCALE} ${OFFLINE}`, inputSchema: filePathInput },
   run(async ({ file_path }) => {
     const result = await reviewFile(absolute(file_path));
-    return result.error ? failure(result.error) : { content: [{ type: 'text', text: `Code Health score: ${result.score}` }] };
+    return result.error ? failure(result.error) : { content: [{ type: 'text', text: `Score: ${result.score}` }] };
   }),
 );
 
 server.registerTool(
-  'code_health_review',
+  'review',
   {
-    description: `Detailed Code Health review of one ${LANGUAGES} file: score plus code smells per function, and for the code outside functions (Complex Method, Large Method, Brain Method, High Cognitive Complexity, Deep Nested Complexity, Bumpy Road, Complex Conditional, Excess Arguments, Code Duplication, Near-Copy, Large File) with line numbers and the penalty each costs. "problems" sums up each kind, costliest first, with a suggested fix; start with the first. loc is the file's lines of code. ${SCALE} ${OFFLINE}`,
+    description: `Detailed review of one ${LANGUAGES} file: score plus code smells per function, and for the code outside functions (Complex function, Long function, Complex and long, Hard to follow, Deep nesting, Nested blocks, Complex condition, Too many parameters, Duplicate code, Near-copy, Long file) with line numbers and the penalty each costs. "problems" sums up each kind, costliest first, with a suggested fix; start with the first. loc is the file's lines of code. ${SCALE} ${OFFLINE}`,
     inputSchema: filePathInput,
   },
   run(async ({ file_path }) => {
@@ -56,27 +56,27 @@ server.registerTool(
 );
 
 server.registerTool(
-  'pre_commit_code_health_safeguard',
+  'check_changes',
   {
-    description: `Compare the Code Health of every modified, staged and untracked ${LANGUAGES} file against HEAD. quality_gates is "failed" when a file degraded (a lower score or one more near-copy) or a new file scores below 9. ${OFFLINE}`,
+    description: `Compare the score of every modified, staged and untracked ${LANGUAGES} file against HEAD. quality_gates is "failed" when a file degraded (a lower score or one more near-copy) or a new file scores below 9. ${OFFLINE}`,
     inputSchema: repoInput,
   },
   run(async ({ git_repository_path }) => json(await checkUncommitted(absolute(git_repository_path)))),
 );
 
 server.registerTool(
-  'analyze_change_set',
+  'check_branch',
   {
-    description: `Branch-level Code Health check before a PR: compares every ${LANGUAGES} file changed since the merge base with base_ref (committed and uncommitted). quality_gates is "failed" when a file degraded or a new file scores below 9. ${OFFLINE}`,
+    description: `Branch-level check before a PR: compares every ${LANGUAGES} file changed since the merge base with base_ref (committed and uncommitted). quality_gates is "failed" when a file degraded or a new file scores below 9. ${OFFLINE}`,
     inputSchema: { ...repoInput, base_ref: z.string().default('main').describe('Branch or ref to compare against (default main).') },
   },
   run(async ({ git_repository_path, base_ref }) => json(await checkBranch(absolute(git_repository_path), base_ref))),
 );
 
 server.registerTool(
-  'code_health_hotspots',
+  'hotspots',
   {
-    description: `Rank the ${LANGUAGES} files most worth refactoring: hotspot = (10 - Code Health) x commits in the period, so files that are both unhealthy and changed often come first. loc is the file's lines of code: long files cost more to read. ${OFFLINE}`,
+    description: `Rank the ${LANGUAGES} files most worth refactoring: hotspot = (10 - score) x commits in the period, so files that are both unhealthy and changed often come first. loc is the file's lines of code: long files cost more to read. ${OFFLINE}`,
     inputSchema: {
       directory: z.string().describe('Absolute path to a git repository, or a folder inside it to look only there.'),
       since: z.string().default(DEFAULT_SINCE).describe(`How far back to count commits, as git accepts it (default "${DEFAULT_SINCE}").`),
@@ -87,7 +87,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  'code_health_duplicates',
+  'duplicates',
   {
     description: `Find ${LANGUAGES} code that also exists in another file of the repository (tests, imports and ignored files are left out). Use scope "changed" after writing code, to catch a helper that already exists. Informational: it does not affect scores. ${OFFLINE}`,
     inputSchema: {
@@ -124,21 +124,21 @@ const registerScopedTool = (name, description, what, { checkAll, checkAdded }) =
   );
 
 registerScopedTool(
-  'code_health_architecture',
+  'architecture',
   `Check ${LANGUAGES} imports: imports the repository forbids (architecture.forbidden in ${CONFIG_FILE}), circular imports (JS/TS, Python and Lua), and workspace packages used without being declared in package.json. Tests and ignored files are left out. Use scope "changed" after adding imports.`,
   'imports',
   { checkAll: checkArchitecture, checkAdded: checkAddedArchitecture },
 );
 
 registerScopedTool(
-  'code_health_unused',
+  'unused',
   `Find code nothing uses. JS/TS: files, exports and package.json dependencies, and files only tests use. Rust, Python, Go, Java and Lua: definitions whose name appears nowhere else, and Rust files no mod statement declares. Entry points are found from configs, scripts and path strings; name others under unused.entries in ${CONFIG_FILE}. Check a finding before deleting it.`,
   'code',
   { checkAll: findUnused, checkAdded: findAddedUnused },
 );
 
 server.registerTool(
-  'code_health_overlap',
+  'overlap',
   {
     description: `Compare a repository's git worktrees (uncommitted work included): which change the same files, which are stacked on another, and which files would conflict when merged. Give files to ask, before starting work, which other worktrees already change them; leave files out before opening a PR. A pair without conflicts can still break each other's behaviour. The repository is not modified. ${OFFLINE}`,
     inputSchema: {
@@ -151,9 +151,9 @@ server.registerTool(
 );
 
 server.registerTool(
-  'code_health_thresholds',
+  'limits',
   {
-    description: `List the limits each Code Health rule uses: the defaults, or a repository's own when it sets them in ${CONFIG_FILE}.`,
+    description: `List the limits each rule uses: the defaults, or a repository's own when it sets them in ${CONFIG_FILE}.`,
     inputSchema: { git_repository_path: repoInput.git_repository_path.optional() },
   },
   run(async ({ git_repository_path }) => json(loadConfig(git_repository_path && repoRoot(absolute(git_repository_path))).limits)),

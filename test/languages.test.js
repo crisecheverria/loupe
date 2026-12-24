@@ -84,8 +84,8 @@ test('closures count towards the function around them', async () => {
 test('findings and duplication work as in JavaScript', async () => {
   const ifs = Array.from({ length: 12 }, (_, i) => `    if value == ${i} { total += ${i}; }`).join('\n');
   const complex = await reviewSource(`fn big(value: i32) {\n${ifs}\n}\n`, '/nowhere/a.rs');
-  assert.deepEqual(complex.review.map((f) => [f.category, f.function, f.line]), [['Complex Method', 'big', 1]]);
+  assert.deepEqual(complex.review.map((f) => [f.category, f.function, f.line]), [['Complex function', 'big', 1]]);
   const block = (name) => `def ${name}(items):\n    chosen = [i for i in items if i.active and i.price > 10]\n    rows = [(i.id, i.name.upper(), i.price * i.count + i.fee) for i in chosen]\n    rows.sort(key=lambda row: row[2])\n    return rows[0:10], len(rows), sum(row[2] for row in rows)\n`;
   const copied = await reviewSource(block('first') + block('second'), '/nowhere/a.py');
-  assert.ok(copied.review.some((f) => f.category === 'Code Duplication'));
+  assert.ok(copied.review.some((f) => f.category === 'Duplicate code'));
 });

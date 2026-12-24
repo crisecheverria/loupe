@@ -8,9 +8,11 @@ Works with JavaScript, TypeScript, Rust, Python, Go, Java and Lua.
 
 ## Install
 
-You need Node 24 and Git.
+You need Node 24 or newer, and Git.
 
 ```sh
+git clone https://github.com/crisecheverria/loupe.git
+cd loupe
 npm install
 npm link      # adds the `loupe` command
 ```
@@ -40,6 +42,17 @@ Checking a file lists the costliest problems first, each with a suggested fix.
 Add `--json` for JSON output. `loupe --help` lists every option.
 
 `--changed` and `--branch` fail when a file gets worse or a new file scores below 9. `--pr` fetches the branch and checks it in a temporary folder, so your own files aren't touched.
+
+It looks like this:
+
+```
+$ loupe src/checkout.js
+src/checkout.js:1: Score 8.95, 412 lines of code
+src/checkout.js:1: Long function costs 0.6 in 2 places. Move each step into its own named function...
+src/checkout.js:1: Complex function costs 0.45 in 1 place. Move groups of related branches into...
+src/checkout.js:88: [Long function] placeOrder: 140 lines of code (limit 70) (-0.36)
+...
+```
 
 ## What lowers a score
 
@@ -78,4 +91,10 @@ The first `npm run study` downloads the study's data to `~/.cache/loupe`.
 
 ## Credits
 
-The idea of a Code Health score, the names of several problems and the names of some MCP tools come from [CodeScene](https://codescene.com). The scoring here is written from scratch, and this project isn't connected to CodeScene or endorsed by them.
+The idea of scoring code this way comes from [CodeScene](https://codescene.com) and its Code Health metric. loupe is a separate project with its own scoring, and isn't connected to CodeScene or endorsed by them. Its scores are not Code Health scores.
+
+It builds on [ESLint](https://eslint.org), [eslint-plugin-sonarjs](https://github.com/SonarSource/SonarJS) and [tree-sitter](https://tree-sitter.github.io).
+
+## License
+
+[MIT](LICENSE)
