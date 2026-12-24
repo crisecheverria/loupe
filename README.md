@@ -1,6 +1,6 @@
 # loupe
 
-A jeweller's magnifier for code. Scores how easy your code is to read and change, from 1 to 10. Use it from the terminal, or let Claude use it through MCP.
+A jeweller's magnifier for code. Scores how easy your code is to read and change, from 1 to 10. Use it from the terminal, or let an AI agent use it.
 
 Your code is never uploaded: every check runs on your machine.
 
@@ -15,12 +15,6 @@ git clone https://github.com/crisecheverria/loupe.git
 cd loupe
 npm install
 npm link      # adds the `loupe` command
-```
-
-To let Claude Code use it:
-
-```sh
-claude mcp add --scope user loupe -- node "$PWD/src/server.js"
 ```
 
 ## Everyday use
@@ -53,6 +47,32 @@ src/checkout.js:1: Complex function costs 0.45 in 1 place. Move groups of relate
 src/checkout.js:88: [Long function] placeOrder: 140 lines of code (limit 70) (-0.36)
 ...
 ```
+
+## Use it with an AI agent
+
+**Claude Code**, from the loupe folder:
+
+```sh
+claude mcp add --scope user loupe -- node "$PWD/src/server.js"
+```
+
+**Other agents that support MCP** start the same local server. Many use a config like this one; check your agent's docs for where it goes:
+
+```json
+{
+  "mcpServers": {
+    "loupe": { "command": "node", "args": ["/path/to/loupe/src/server.js"] }
+  }
+}
+```
+
+**Agents without MCP** can run the command. `loupe --changed --json` is easy for them to read.
+
+Agents don't always check their work on their own, so tell them to in `AGENTS.md`, `CLAUDE.md` or similar:
+
+> Before you finish, run `loupe --changed`. If a file got worse, fix it and run it again.
+
+loupe never uploads your code, but the agent you use may send it to its own AI service.
 
 ## What lowers a score
 
