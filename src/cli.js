@@ -11,7 +11,7 @@ import { pullRequestLines, reviewPullRequest } from './pull-request.js';
 import { findAddedUnused, findUnused } from './unused.js';
 
 const USAGE = `Usage:
-  codehealth <file>...            review files (quickfix format: file:line: message)
+  codehealth <file>...            review files, costliest problem first (quickfix format: file:line: message)
   codehealth --changed [repo]     uncommitted changes vs HEAD
   codehealth --branch [base]      this branch vs base (default main)
   codehealth --pr <branch>        review someone's branch: every check, only what got worse, biggest drop first
@@ -54,6 +54,7 @@ const quickfixLines = (result) =>
     ? [`${result.path}:1: error: ${result.error}`]
     : [
         `${result.path}:1: Code Health ${result.score}`,
+        ...result.problems.map((p) => `${result.path}:1: ${p.category} costs ${p.penalty} in ${p.count} ${p.count === 1 ? 'place' : 'places'}. ${p.fix}`),
         ...result.review.map((f) => `${result.path}:${f.line}: [${f.category}] ${f.function ? `${f.function}: ` : ''}${f.details} (-${f.penalty})`),
       ];
 

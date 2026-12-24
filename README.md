@@ -35,6 +35,8 @@ claude mcp add --scope user codehealth -- node "$PWD/src/server.js"
 | Find circular or forbidden imports | `codehealth --architecture` |
 | See which worktrees change the same files | `codehealth --overlap` |
 
+Checking a file lists the costliest problems first, each with a suggested fix.
+
 Add `--json` for JSON output. `codehealth --help` lists every option.
 
 `--changed` and `--branch` fail when a file gets worse or a new file scores below 9. `--pr` fetches the branch and checks it in a temporary folder, so your own files aren't touched.

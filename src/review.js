@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { analyzeSource, isSupported } from './analyze.js';
 import { configForFile, pathInRepo } from './config.js';
+import { byCost, rankProblems } from './problems.js';
 import { detectSmells, penaltyOf, scoreOf } from './smells.js';
 
 export const reviewSource = async (text, filePath) => {
@@ -11,4 +12,11 @@ export const reviewSource = async (text, filePath) => {
   return { path: filePath, score: scoreOf(review), penalty: penaltyOf(review), review };
 };
 
-export const reviewFile = async (filePath) => reviewSource(await readFile(filePath, 'utf8'), filePath);
+// For reading: the costliest problems first, each kind with a suggested fix.
+export const reviewFile = async (filePath) => {
+  const result = await reviewSource(await readFile(filePath, 'utf8'), filePath);
+  if (result.error) return result;
+  const { review, ...summary } = result;
+  const problems = rankProblems(review);
+  return { ...summary, problems, review: byCost(review, problems) };
+};
