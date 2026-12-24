@@ -47,7 +47,7 @@ const commitCounts = (repo, since) => {
 const measure = async (repo, { name, commits }) => {
   const review = await reviewFile(path.join(repo, name));
   if (review.error) return { name, commits, error: review.error };
-  return { name, commits, score: review.score, hotspot: round((MAX_SCORE - review.score) * commits) };
+  return { name, commits, score: review.score, loc: review.loc, hotspot: round((MAX_SCORE - review.score) * commits) };
 };
 
 const byHotspot = (a, b) => b.hotspot - a.hotspot || b.commits - a.commits || a.name.localeCompare(b.name);

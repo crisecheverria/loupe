@@ -8,6 +8,7 @@ test('a simple file scores 10', async () => {
   const result = await reviewSource('export const add = (a, b) => a + b;\n', '/tmp/simple.ts');
   assert.equal(result.score, 10);
   assert.deepEqual(result.review, []);
+  assert.equal(result.loc, 1);
 });
 
 test('counts ifs and optional chaining, not ??, and folds callbacks into their parent', async () => {

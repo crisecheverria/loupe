@@ -35,6 +35,7 @@ after(() => rmSync(repo, { recursive: true, force: true }));
 test('ranks unhealthy, often-changed files first and leaves out healthy and deleted ones', async () => {
   const report = await findHotspots(repo);
   assert.deepEqual(names(report), ['src/new é.js', 'rare.js']);
+  assert.ok(report.hotspots.every((h) => h.loc > 1));
 });
 
 test('counts commits made before a rename', async () => {

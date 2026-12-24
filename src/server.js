@@ -46,7 +46,7 @@ server.registerTool(
 server.registerTool(
   'code_health_review',
   {
-    description: `Detailed Code Health review of one ${LANGUAGES} file: score plus code smells per function, and for the code outside functions (Complex Method, Large Method, Brain Method, High Cognitive Complexity, Deep Nested Complexity, Bumpy Road, Complex Conditional, Excess Arguments, Code Duplication, Near-Copy, Large File) with line numbers and the penalty each costs. "problems" sums up each kind, costliest first, with a suggested fix; start with the first. ${SCALE} ${OFFLINE}`,
+    description: `Detailed Code Health review of one ${LANGUAGES} file: score plus code smells per function, and for the code outside functions (Complex Method, Large Method, Brain Method, High Cognitive Complexity, Deep Nested Complexity, Bumpy Road, Complex Conditional, Excess Arguments, Code Duplication, Near-Copy, Large File) with line numbers and the penalty each costs. "problems" sums up each kind, costliest first, with a suggested fix; start with the first. loc is the file's lines of code. ${SCALE} ${OFFLINE}`,
     inputSchema: filePathInput,
   },
   run(async ({ file_path }) => {
@@ -76,7 +76,7 @@ server.registerTool(
 server.registerTool(
   'code_health_hotspots',
   {
-    description: `Rank the ${LANGUAGES} files most worth refactoring: hotspot = (10 - Code Health) x commits in the period, so files that are both unhealthy and changed often come first. ${OFFLINE}`,
+    description: `Rank the ${LANGUAGES} files most worth refactoring: hotspot = (10 - Code Health) x commits in the period, so files that are both unhealthy and changed often come first. loc is the file's lines of code: long files cost more to read. ${OFFLINE}`,
     inputSchema: {
       directory: z.string().describe('Absolute path to a git repository, or a folder inside it to look only there.'),
       since: z.string().default(DEFAULT_SINCE).describe(`How far back to count commits, as git accepts it (default "${DEFAULT_SINCE}").`),

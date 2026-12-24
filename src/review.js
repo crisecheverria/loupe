@@ -9,7 +9,7 @@ export const reviewSource = async (text, filePath) => {
   const analysis = await analyzeSource(text, filePath);
   if (analysis.error) return { path: filePath, error: analysis.error };
   const review = detectSmells(analysis, pathInRepo(filePath), configForFile(filePath).limits);
-  return { path: filePath, score: scoreOf(review), penalty: penaltyOf(review), review };
+  return { path: filePath, score: scoreOf(review), penalty: penaltyOf(review), loc: analysis.loc, review };
 };
 
 // For reading: the costliest problems first, each kind with a suggested fix.
